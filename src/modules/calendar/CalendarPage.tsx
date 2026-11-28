@@ -2,9 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   addDays,
+  addMonths,
   eventColor,
   formatRangeTitle,
   fromDateKey,
+  monthWeeks,
+  MonthGrid,
   startOfDay,
   startOfWeek,
   TimeGrid,
@@ -23,7 +26,9 @@ import { useTickets, type Person } from "../../core/tickets";
 import { Button } from "../../ui";
 import { EventSheet, type SheetState } from "./EventSheet";
 
-type View = "day" | "week";
+type View = "day" | "week" | "month";
+const VIEWS: View[] = ["day", "week", "month"];
+const VIEW_LABELS: Record<View, string> = { day: "Day", week: "Week", month: "Month" };
 
 /** Roles that may add, move and resize bookings (mirrors the database rules). */
 export const canEditCalendar = (role: Role) => role === "admin" || role === "sales" || role === "operations";
@@ -42,10 +47,13 @@ export function CalendarPage() {
   const { crews, crewById, colorOf } = useCrews();
   const [params, setParams] = useSearchParams();
 
-  const view: View = params.get("view") === "day" || params.get("view") === "week" ? (params.get("view") as View) : narrowScreen() ? "day" : "week";
+  const asked = params.get("view") as View | null;
+  const view: View = asked && VIEWS.includes(asked) ? asked : narrowScreen() ? "day" : "week";
   const anchor = useMemo(() => fromDateKey(params.get("date")) ?? startOfDay(new Date()), [params]);
-  const from = view === "week" ? startOfWeek(anchor) : startOfDay(anchor);
-  const days = view === "week" ? 7 : 1;
+  // Month view loads every week shown, including the days of the months either side.
+  const monthGrid = view === "month" ? monthWeeks(anchor) : null;
+  const from = monthGrid ? monthGrid[0][0] : view === "week" ? startOfWeek(anchor) : startOfDay(anchor);
+  const days = monthGrid ? monthGrid.length * 7 : view === "week" ? 7 : 1;
   const fromKey = toDateKey(from);
 
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -89,7 +97,7 @@ export function CalendarPage() {
 
   const columns: GridColumn[] = useMemo(
     () =>
-      Array.from({ length: days }, (_, i) => {
+      Array.from({ length: view === "month" ? 0 : days }, (_, i) => {
         const day = addDays(fromDateKey(fromKey)!, i);
         return {
           key: toDateKey(day),
@@ -109,10 +117,11 @@ export function CalendarPage() {
             ),
         };
       }),
-    [days, fromKey, go],
+    [days, fromKey, go, view],
   );
 
-  const step = (dir: 1 | -1) => go({ date: addDays(anchor, dir * days) });
+  const step = (dir: 1 | -1) => go({ date: view === "month" ? addMonths(anchor, dir) : addDays(anchor, dir * days) });
+  const stepName = { day: "day", week: "week", month: "month" }[view];
 
   /** Moves or resizes right away on screen, then saves; puts it back if saving fails. */
   const change = async (event: CalendarEvent, times: { start: Date; end: Date }) => {
@@ -141,6 +150,20 @@ export function CalendarPage() {
     setEvents((list) => list.filter((e) => e.id !== event.id));
   };
 
+  /** New booking from 9 to 10 on a day picked in the month view. */
+  const newOnDay = (day: Date) => {
+    const start = new Date(day);
+    start.setHours(9, 0, 0, 0);
+    setSheet({ mode: "new", start, end: new Date(start.getTime() + 3_600_000) });
+  };
+
+  /** Empty space in a month day: on a phone it picks the day to list; on PC it books it (or opens it, read-only). */
+  const pickDay = (day: Date) => {
+    if (narrowScreen()) go({ date: day });
+    else if (editable) newOnDay(day);
+    else go({ view: "day", date: day });
+  };
+
   const newAtNextHour = () => {
     const start = new Date(anchor);
     const now = new Date();
@@ -148,7 +171,10 @@ export function CalendarPage() {
     setSheet({ mode: "new", start, end: new Date(start.getTime() + 3_600_000) });
   };
 
-  const count = events.length;
+  // In month view, count only the month's own bookings, not the days shown from the months either side.
+  const monthStart = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  const monthEnd = addMonths(monthStart, 1);
+  const count = view === "month" ? events.filter((e) => new Date(e.start) < monthEnd && new Date(e.end) > monthStart).length : events.length;
   // Crews in the legend: every active crew, plus a retired one that still has bookings in view.
   const legendCrews = crews.filter((c) => c.active || events.some((e) => e.crewId === c.id));
 
@@ -159,10 +185,10 @@ export function CalendarPage() {
           <Button size="sm" onClick={() => go({ date: new Date() })}>
             Today
           </Button>
-          <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label={view === "week" ? "Previous week" : "Previous day"}>
+          <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label={`Previous ${stepName}`}>
             <Icon name="collapse" />
           </button>
-          <button type="button" className="icon-btn" onClick={() => step(1)} aria-label={view === "week" ? "Next week" : "Next day"}>
+          <button type="button" className="icon-btn" onClick={() => step(1)} aria-label={`Next ${stepName}`}>
             <Icon name="next" />
           </button>
           <h2 className="cal-title" aria-live="polite">
@@ -171,9 +197,9 @@ export function CalendarPage() {
         </div>
         <div className="cal-actions">
           <div className="segmented" role="group" aria-label="View">
-            {(["day", "week"] as View[]).map((v) => (
+            {VIEWS.map((v) => (
               <button key={v} type="button" aria-pressed={view === v} onClick={() => go({ view: v })}>
-                {v === "day" ? "Day" : "Week"}
+                {VIEW_LABELS[v]}
               </button>
             ))}
           </div>
@@ -212,9 +238,25 @@ export function CalendarPage() {
           </span>
         )}
         <span className="cal-count muted">{loading ? "Loading…" : `${count} booking${count === 1 ? "" : "s"}`}</span>
-        {editable && <span className="cal-hint muted">Drag on empty time to book it. Drag a booking to move it, or its bottom edge to change the length. On a phone, tap empty time to book, and press and hold a booking before dragging it.</span>}
+        {editable && view === "month" && (
+          <span className="cal-hint muted">Click a date to open that day, or empty space in a day to book it. Drag a booking to another day to move it; its times stay the same. On a phone, tap a day to see its bookings.</span>
+        )}
+        {editable && view !== "month" && <span className="cal-hint muted">Drag on empty time to book it. Drag a booking to move it, or its bottom edge to change the length. On a phone, tap empty time to book, and press and hold a booking before dragging it.</span>}
       </div>
 
+      {view === "month" ? (
+        <MonthGrid
+          anchor={anchor}
+          events={events}
+          editable={editable}
+          onOpen={(event) => setSheet({ mode: "edit", event })}
+          onOpenDay={(day) => go({ view: "day", date: day })}
+          onPickDay={pickDay}
+          onChange={(event, times) => void change(event, times)}
+          colorFor={(e) => eventColor(e, colorOf(e.crewId))}
+          detailFor={(e) => crewById(e.crewId)?.name}
+        />
+      ) : (
       <TimeGrid
         columns={columns}
         events={events}
@@ -225,6 +267,7 @@ export function CalendarPage() {
         colorFor={(e) => eventColor(e, colorOf(e.crewId))}
         detailFor={(e) => crewById(e.crewId)?.name}
       />
+      )}
 
       <EventSheet state={sheet} editable={editable} people={people} onClose={() => setSheet(null)} onSave={save} onDelete={remove} />
     </ModulePage>
