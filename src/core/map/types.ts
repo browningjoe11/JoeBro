@@ -1,4 +1,5 @@
 import type { SitePlace } from "../calendar/types";
+import type { DriveTimes } from "../route/plan";
 
 export interface GeoPoint {
   lat: number;
@@ -19,4 +20,6 @@ export interface GeoBackend {
   locate(address: SiteAddress): Promise<GeoPoint | null>;
   /** Saves a found position on the property so the next load skips the lookup. */
   save(propertyId: string, point: GeoPoint): Promise<void>;
+  /** Drive times between every pair of points, for route optimizing (O4). Real roads when set up, otherwise an estimate. */
+  driveTimes(points: readonly GeoPoint[]): Promise<DriveTimes>;
 }

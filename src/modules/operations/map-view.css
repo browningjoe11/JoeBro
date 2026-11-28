@@ -26,3 +26,10 @@ a.map-stop-title:hover { text-decoration: underline; }
   .map-main { order: -1; height: 55vh; }
   .map-side { overflow: visible; padding-right: 0; }
 }
+
+/* Route optimizing (O4): the bar with the new route waiting to be applied, and per-crew notes. */
+.route-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-3); padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--brand-soft); border-left: 3px solid var(--brand); color: var(--ink); font-size: var(--text-sm); line-height: 1.5; }
+.route-bar-text { flex: 1 1 320px; }
+.route-bar-actions { display: flex; gap: var(--sp-2); }
+.route-crew-note { display: grid; gap: 2px; font-size: var(--text-sm); color: var(--ink); }
+.map-stop-window { font-size: var(--text-sm); color: var(--ink); font-weight: 600; }

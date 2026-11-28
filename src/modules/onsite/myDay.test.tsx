@@ -88,6 +88,20 @@ describe("My Day", () => {
     expect(await screen.findByRole("article", { name: "Bathroom refresh at rental" })).toBeInTheDocument();
   });
 
+  it("shows the customer's arrival window once the day's route is optimized", async () => {
+    const thursday = addDays(wednesday, 1);
+    const at = (h: number) => new Date(thursday.getFullYear(), thursday.getMonth(), thursday.getDate(), h).toISOString();
+    const cal = memoryCalendar();
+    await cal.backend.update("ev4", { start: at(8), end: at(12), routeOrder: 1, driveMinutes: 0, arrivalStart: at(8), arrivalEnd: at(10) });
+    render(
+      <MemoryRouter initialEntries={[`/onsite?date=${toDateKey(thursday)}&crew=${SAMPLE_CREW_IDS.remodel}`]}>
+        <App initialRole="operations" calendar={cal.backend} crews={memoryCrews().backend} />
+      </MemoryRouter>,
+    );
+    const stop = await screen.findByRole("article", { name: "Bathroom refresh at rental" });
+    expect(within(stop).getByText("Customer expects you 8 – 10 AM")).toBeInTheDocument();
+  });
+
   it("steps between days", async () => {
     openAsOffice(addDays(wednesday, 1), SAMPLE_CREW_IDS.remodel);
     expect(await screen.findByRole("article", { name: "Bathroom refresh at rental" })).toBeInTheDocument();

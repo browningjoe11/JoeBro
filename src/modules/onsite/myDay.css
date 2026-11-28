@@ -21,6 +21,7 @@
 .stop-time { font-weight: 700; font-size: var(--text-lg); }
 .stop-title { margin: 0; font-family: var(--f-display); font-size: var(--text-2xl); font-weight: 600; line-height: 1.15; }
 .stop-customer { margin: 0; font-size: var(--text-lg); font-weight: 600; }
+.stop-window { margin: 0; padding: var(--sp-1) var(--sp-2); justify-self: start; border-radius: var(--radius-sm); background: var(--brand-soft); color: var(--ink); font-weight: 600; }
 .stop-address { margin: 0; font-size: var(--text-lg); color: var(--ink); }
 
 /* Navigate and Call: thumb-sized, side by side, full width on a phone. */

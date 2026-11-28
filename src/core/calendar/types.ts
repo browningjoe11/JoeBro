@@ -42,6 +42,13 @@ export interface CalendarEvent {
   color: EventColor | null;
   notes: string;
   isExample: boolean;
+  /** Stop number in the crew's optimized route for the day (O4). Null or missing until the day is optimized. */
+  routeOrder?: number | null;
+  /** Planned drive from the stop before (or the shop), in minutes. */
+  driveMinutes?: number | null;
+  /** The customer's arrival window (ISO), 2 to 4 hours wide. Cleared when the booking is moved out of it. */
+  arrivalStart?: string | null;
+  arrivalEnd?: string | null;
 }
 
 /** A ticket's job site as the map needs it. Coordinates are saved on the property once looked up. */
@@ -68,7 +75,15 @@ export interface NewCalendarEvent {
   notes?: string;
 }
 
-export type CalendarEventPatch = Partial<NewCalendarEvent>;
+/** Route details saved by "Optimize day" (O4). */
+export interface RoutePatch {
+  routeOrder?: number | null;
+  driveMinutes?: number | null;
+  arrivalStart?: string | null;
+  arrivalEnd?: string | null;
+}
+
+export type CalendarEventPatch = Partial<NewCalendarEvent> & RoutePatch;
 
 /** Where calendar events live. The live app uses Supabase; preview mode and tests keep them in memory. */
 export interface CalendarBackend {
