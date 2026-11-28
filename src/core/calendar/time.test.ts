@@ -1,4 +1,4 @@
-import { formatRangeTitle, layoutDay, moveTimes, resizeEnd, startOfWeek, combine, toDateKey } from "./time";
+import { addMonths, combine, eventsOnDay, formatRangeTitle, layoutDay, monthWeeks, moveTimes, resizeEnd, startOfWeek, toDateKey } from "./time";
 import { eventColor } from "./types";
 
 const at = (d: string, t: string) => combine(d, t)!;
@@ -47,5 +47,28 @@ describe("calendar time helpers", () => {
     expect(eventColor({ kind: "site_visit", color: null })).toBe("blue");
     expect(eventColor({ kind: "job", color: null }, "orange")).toBe("orange");
     expect(eventColor({ kind: "job", color: "red" }, "orange")).toBe("red");
+  });
+
+  it("lays out a month as Monday-to-Sunday weeks", () => {
+    const nov = monthWeeks(at("2026-11-17", "00:00"));
+    expect(nov).toHaveLength(6); // Nov 1, 2026 is a Sunday; Nov 30 a Monday
+    expect(toDateKey(nov[0][0])).toBe("2026-10-26");
+    expect(toDateKey(nov[5][6])).toBe("2026-12-06");
+    const feb = monthWeeks(at("2027-02-10", "00:00")); // Feb 1, 2027 is a Monday, 28 days
+    expect(feb).toHaveLength(4);
+    expect(toDateKey(feb[0][0])).toBe("2027-02-01");
+    expect(formatRangeTitle("month", at("2026-12-09", "00:00"))).toBe("December 2026");
+  });
+
+  it("steps months without spilling past short months", () => {
+    expect(toDateKey(addMonths(at("2027-01-31", "00:00"), 1))).toBe("2027-02-28");
+    expect(toDateKey(addMonths(at("2026-12-15", "00:00"), 1))).toBe("2027-01-15");
+    expect(toDateKey(addMonths(at("2026-01-10", "00:00"), -1))).toBe("2025-12-10");
+  });
+
+  it("lists a day's events earliest first, including ones that run past midnight", () => {
+    const items = [ev("late", "2026-12-01", "14:00", "15:00"), ev("night", "2026-11-30", "22:00", "02:00", "2026-12-01"), ev("early", "2026-12-01", "08:00", "09:00"), ev("ends-at-midnight", "2026-11-30", "23:00", "00:00", "2026-12-01")];
+    expect(eventsOnDay(items, at("2026-12-01", "00:00")).map((e) => e.id)).toEqual(["night", "early", "late"]);
+    expect(eventsOnDay(items, at("2026-11-30", "00:00")).map((e) => e.id)).toEqual(["night", "ends-at-midnight"]);
   });
 });

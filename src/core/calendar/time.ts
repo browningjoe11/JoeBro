@@ -27,6 +27,40 @@ export function startOfWeek(d: Date): Date {
   return addDays(x, -offset);
 }
 
+export function startOfMonth(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
+/** Same day of the month, n months on; the 31st becomes the month's last day when it has fewer. */
+export function addMonths(d: Date, n: number): Date {
+  const first = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  return new Date(first.getFullYear(), first.getMonth(), Math.min(d.getDate(), last));
+}
+
+/**
+ * The weeks shown for the month holding `anchor`: Monday to Sunday rows from
+ * the week of the 1st through the week of the last day (4 to 6 rows).
+ */
+export function monthWeeks(anchor: Date): Date[][] {
+  const first = startOfMonth(anchor);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+  const weeks: Date[][] = [];
+  for (let monday = startOfWeek(first); monday <= last; monday = addDays(monday, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
+  }
+  return weeks;
+}
+
+/** Events that touch `day` (a booking past midnight shows on both days), earliest first. */
+export function eventsOnDay<T extends { start: string; end: string }>(items: readonly T[], day: Date): T[] {
+  const from = startOfDay(day);
+  const to = addDays(from, 1);
+  return items
+    .filter((e) => new Date(e.start) < to && new Date(e.end) > from)
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime() || new Date(b.end).getTime() - new Date(a.end).getTime());
+}
+
 export function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
@@ -89,9 +123,12 @@ export function formatHour(h: number): string {
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "short" });
 const LONG_DAY = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
-/** Title for the toolbar: "Monday, November 30, 2026" or "Nov 30 – Dec 6, 2026". */
-export function formatRangeTitle(view: "day" | "week", anchor: Date): string {
+const MONTH_YEAR = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
+
+/** Title for the toolbar: "Monday, November 30, 2026", "Nov 30 – Dec 6, 2026" or "November 2026". */
+export function formatRangeTitle(view: "day" | "week" | "month", anchor: Date): string {
   if (view === "day") return LONG_DAY.format(anchor);
+  if (view === "month") return MONTH_YEAR.format(anchor);
   const from = startOfWeek(anchor);
   const to = addDays(from, 6);
   const left = `${MONTH.format(from)} ${from.getDate()}`;

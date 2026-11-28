@@ -100,4 +100,64 @@ describe("calendar", () => {
     expect(within(sheet).getByLabelText("Title")).toBeDisabled();
     expect(within(sheet).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
+
+  describe("month view", () => {
+    const LONG = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
+    const monthDay = (d: Date) => screen.getByRole("group", { name: new RegExp(`^${LONG.format(d)}, \\d+ booking`) });
+    const thursday = addDays(monday, 3);
+
+    it("shows each day's bookings and opens one", async () => {
+      open(`/calendar?view=month&date=${toDateKey(monday)}`);
+      await screen.findByRole("button", { name: /storm-damaged siding/ });
+      expect(screen.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+      expect(monthDay(thursday)).toHaveAccessibleName(`${LONG.format(thursday)}, 2 bookings`);
+      const chips = within(monthDay(thursday)).getAllByRole("button", { name: /, \d/ });
+      expect(chips.map((c) => c.textContent)).toEqual(["8 AMBathroom refresh at rental", "1 PMSite visit: fence repair"]);
+      expect(within(monthDay(thursday)).getByRole("button", { name: /Bathroom refresh at rental, 8 AM – 12 PM, tentative/ })).toHaveClass("ev--tentative");
+      await userEvent.click(within(monthDay(tuesday)).getByRole("button", { name: /storm-damaged siding/ }));
+      expect(await screen.findByRole("dialog", { name: "Edit booking" })).toBeInTheDocument();
+    });
+
+    it("opens a day from its date and steps by month", async () => {
+      open(`/calendar?view=month&date=${toDateKey(monday)}`);
+      await screen.findByRole("button", { name: /storm-damaged siding/ });
+      const title = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
+      expect(screen.getByRole("heading", { level: 2, name: title.format(monday) })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Next month" }));
+      const next = new Date(monday.getFullYear(), monday.getMonth() + 1, 1);
+      expect(await screen.findByRole("heading", { level: 2, name: title.format(next) })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Previous month" }));
+      await userEvent.click(within(monthDay(tuesday)).getByRole("button", { name: `Open ${LONG.format(tuesday)}` }));
+      expect(await screen.findByRole("button", { name: "Day" })).toHaveAttribute("aria-pressed", "true");
+      expect(await screen.findByText("1 booking")).toBeInTheDocument();
+    });
+
+    it("books a day from its empty space", async () => {
+      open(`/calendar?view=month&date=${toDateKey(monday)}`);
+      await screen.findByRole("button", { name: /storm-damaged siding/ });
+      await userEvent.click(monthDay(addDays(monday, 4)));
+      const sheet = await screen.findByRole("dialog", { name: "New booking" });
+      expect(within(sheet).getByLabelText("Starts")).toHaveValue("09:00");
+      expect(within(sheet).getByLabelText("Date")).toHaveValue(toDateKey(addDays(monday, 4)));
+    });
+
+    it("moves a booking to another day, keeping its times", async () => {
+      const cal = open(`/calendar?view=month&date=${toDateKey(monday)}`);
+      const chip = await within(monthDay(tuesday)).findByRole("button", { name: /storm-damaged siding/ });
+      const dataTransfer = { setData: () => {}, effectAllowed: "", dropEffect: "" };
+      const target = monthDay(addDays(monday, 4));
+      fireEvent.dragStart(chip, { dataTransfer });
+      fireEvent.dragOver(target, { dataTransfer });
+      fireEvent.drop(target, { dataTransfer });
+      await waitFor(() => expect(within(monthDay(addDays(monday, 4))).getByRole("button", { name: /storm-damaged siding, 9 AM – 10 AM/ })).toBeInTheDocument());
+      const moved = cal.all().find((e) => e.id === "ev2")!;
+      expect(new Date(moved.start)).toEqual(new Date(addDays(monday, 4).setHours(9)));
+    });
+
+    it("does not let technicians drag", async () => {
+      open(`/calendar?view=month&date=${toDateKey(monday)}`, "technician");
+      const chip = await within(monthDay(tuesday)).findByRole("button", { name: /storm-damaged siding/ });
+      expect(chip).toHaveAttribute("draggable", "false");
+    });
+  });
 });
