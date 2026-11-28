@@ -40,10 +40,10 @@ jobs:
           version: 3.4.0
       - name: Deploy send-estimate-email
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase functions deploy send-estimate-email --project-ref "$SUPABASE_PROJECT_ID" --use-api
+        run: supabase functions deploy send-estimate-email --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
       - name: Copy email settings to the functions
         if: steps.secrets.outputs.ready == 'true' && env.RESEND_API_KEY != '' && env.EMAIL_FROM != ''
         run: |
           printf 'RESEND_API_KEY=%s\nEMAIL_FROM=%s\n' "$RESEND_API_KEY" "$EMAIL_FROM" > "$RUNNER_TEMP/email.env"
-          supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" --env-file "$RUNNER_TEMP/email.env"
+          supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" --env-file "$RUNNER_TEMP/email.env" --yes
           rm -f "$RUNNER_TEMP/email.env"
