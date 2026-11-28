@@ -1,3 +1,4 @@
+import { estimateDriveTimes } from "../route/plan";
 import { addressKey } from "./geo";
 import type { GeoBackend, GeoPoint, SiteAddress } from "./types";
 
@@ -23,6 +24,9 @@ export function memoryGeo(opts: { points?: Record<string, GeoPoint> } = {}) {
     },
     async save(propertyId, point) {
       saved.set(propertyId, point);
+    },
+    async driveTimes(points) {
+      return estimateDriveTimes(points);
     },
   };
   return { backend, saved, lookups };

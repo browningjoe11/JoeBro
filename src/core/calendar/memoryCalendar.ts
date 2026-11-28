@@ -44,6 +44,22 @@ function withTicket<T extends { ticketId: string | null }>(e: T): T & Pick<Calen
   };
 }
 
+/**
+ * Same rule as the calendar_events_reset_route trigger: a booking moved out of
+ * its arrival window, or handed to another crew without new route details,
+ * loses its route order and window.
+ */
+function keepRoute(old: CalendarEvent, next: CalendarEvent): CalendarEvent {
+  const outside = !!next.arrivalStart && !!next.arrivalEnd && (next.start < next.arrivalStart || next.start >= next.arrivalEnd);
+  const sameRoute =
+    (next.routeOrder ?? null) === (old.routeOrder ?? null) &&
+    (next.arrivalStart ?? null) === (old.arrivalStart ?? null) &&
+    (next.arrivalEnd ?? null) === (old.arrivalEnd ?? null) &&
+    (next.driveMinutes ?? null) === (old.driveMinutes ?? null);
+  if (outside || (next.crewId !== old.crewId && sameRoute)) return { ...next, routeOrder: null, driveMinutes: null, arrivalStart: null, arrivalEnd: null };
+  return next;
+}
+
 function check(e: { title: string; start: string; end: string }) {
   if (!e.title.trim()) throw new Error("Give the booking a short title.");
   if (new Date(e.end) <= new Date(e.start)) throw new Error("The end time must be after the start.");
@@ -94,7 +110,7 @@ export function memoryCalendar(opts: { empty?: boolean } = {}) {
       await tick();
       const old = events.find((e) => e.id === id);
       if (!old) throw new Error("That booking no longer exists. Reload and try again.");
-      const next = withTicket({ ...old, ...patch, title: (patch.title ?? old.title).trim() });
+      const next = keepRoute(old, withTicket({ ...old, ...patch, title: (patch.title ?? old.title).trim() }));
       check(next);
       events = events.map((e) => (e.id === id ? next : e));
       return { ...next };

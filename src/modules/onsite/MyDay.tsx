@@ -6,6 +6,7 @@ import { CrewChip, useCrews } from "../../core/crews";
 import { useCurrentUser } from "../../core/currentUser";
 import { ModulePage } from "../../core/ModulePage";
 import { dayStops, directionsUrl, fullAddress, techForLogin, telHref, type DayOwner } from "../../core/onsite";
+import { formatWindow } from "../../core/route";
 import { useTickets } from "../../core/tickets";
 import { Badge, Button, SelectField } from "../../ui";
 import { PhotoBoard } from "./TicketPhotos";
@@ -218,6 +219,9 @@ function StopCard({ stop, n }: { stop: Stop; n: number }) {
       <h3 className="stop-title" id={`stop-${e.id}`}>
         {stop.title}
       </h3>
+      {e.arrivalStart && e.arrivalEnd && (
+        <p className="stop-window">Customer expects you {formatWindow(new Date(e.arrivalStart), new Date(e.arrivalEnd))}</p>
+      )}
       {stop.customer && <p className="stop-customer">{stop.customer}</p>}
       {stop.address && <p className="stop-address">{stop.address}</p>}
 

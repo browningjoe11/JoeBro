@@ -20,9 +20,9 @@ export function techForLogin(techs: readonly Technician[], profileId: string | n
 }
 
 /**
- * Bookings for the owner that overlap the day, in route order. Until route
- * planning (O4) saves a stop order, route order is start time, then the
- * booking's title so the list never jumps around.
+ * Bookings for the owner that overlap the day, in route order. "Optimize day"
+ * (O4) re-times a crew's bookings in driving order, so route order is start
+ * time, then the saved stop number, then the title so the list never jumps.
  */
 export function dayStops(events: readonly CalendarEvent[], owner: DayOwner, dayStart: Date, dayEnd: Date): CalendarEvent[] {
   return events
@@ -31,7 +31,7 @@ export function dayStops(events: readonly CalendarEvent[], owner: DayOwner, dayS
       (e) => (owner.crewId !== null && e.crewId === owner.crewId) || (owner.profileId !== null && e.assignedTo === owner.profileId),
     )
     .slice()
-    .sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
+    .sort((a, b) => a.start.localeCompare(b.start) || (a.routeOrder ?? 99) - (b.routeOrder ?? 99) || a.title.localeCompare(b.title));
 }
 
 /** One line a map app can find: street, unit, city, state, zip. Adds "DE" when no state is given. */

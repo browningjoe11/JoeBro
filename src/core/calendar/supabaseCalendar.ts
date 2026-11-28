@@ -6,6 +6,7 @@ const s = (v: unknown) => (typeof v === "string" ? v : "");
 
 const COLUMNS =
   "id, kind, status, title, starts_at, ends_at, ticket_id, crew_id, assigned_to, color, notes, is_example, " +
+  "route_order, drive_minutes, arrival_start, arrival_end, " +
   "ticket:tickets(number, title, property:properties(id, street, city, state, zip, latitude, longitude))";
 
 function fail(error: { message: string } | null): void {
@@ -47,6 +48,10 @@ function toEvent(r: Row): CalendarEvent {
     color: (r.color as EventColor) ?? null,
     notes: s(r.notes),
     isExample: !!r.is_example,
+    routeOrder: typeof r.route_order === "number" ? r.route_order : null,
+    driveMinutes: typeof r.drive_minutes === "number" ? r.drive_minutes : null,
+    arrivalStart: r.arrival_start ? new Date(s(r.arrival_start)).toISOString() : null,
+    arrivalEnd: r.arrival_end ? new Date(s(r.arrival_end)).toISOString() : null,
   };
 }
 
@@ -62,6 +67,10 @@ function toRow(p: CalendarEventPatch): Row {
   if (p.assignedTo !== undefined) row.assigned_to = p.assignedTo;
   if (p.color !== undefined) row.color = p.color;
   if (p.notes !== undefined) row.notes = p.notes.trim() || null;
+  if (p.routeOrder !== undefined) row.route_order = p.routeOrder;
+  if (p.driveMinutes !== undefined) row.drive_minutes = p.driveMinutes;
+  if (p.arrivalStart !== undefined) row.arrival_start = p.arrivalStart;
+  if (p.arrivalEnd !== undefined) row.arrival_end = p.arrivalEnd;
   return row;
 }
 
