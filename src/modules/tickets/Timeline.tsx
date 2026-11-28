@@ -95,6 +95,17 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
             <span className="timeline-quote">{String(e.data.text ?? "")}</span>
           </>
         );
+      case "email": {
+        const d = e.data as { to?: string; subject?: string; estimate?: string; version?: number; total?: number; method?: string };
+        return (
+          <>
+            {d.method === "manual" ? "marked as sent from their own email" : "emailed"} the estimate{d.estimate ? ` “${d.estimate}”` : ""}
+            {d.version ? ` (version ${d.version}${typeof d.total === "number" ? `, ${formatMoney(Number(d.total))}` : ""})` : ""} to{" "}
+            <strong>{String(d.to ?? "the customer")}</strong>
+            {d.subject && <span className="timeline-quote">Subject: {d.subject}</span>}
+          </>
+        );
+      }
       default:
         return e.kind;
     }

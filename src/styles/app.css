@@ -346,3 +346,19 @@ h1, h2, h3 { font-family: var(--f-display); letter-spacing: 0.01em; line-height:
 .picker-meta { color: var(--muted); font-size: var(--text-sm); }
 .pb-cell .pb-phone-price { display: none; color: var(--ink); font-weight: 600; }
 @media (max-width: 600px) { .pb-cell .pb-phone-price { display: block; } .pb-cell { min-width: 200px; } }
+
+/* ---------- Settings > Email templates (S6) ---------- */
+.tpl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.tpl-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
+.tpl-list li > div { display: grid; gap: 2px; min-width: 0; }
+.tpl-list small { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.tpl-meta { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
+.tpl-retired strong { color: var(--muted); }
+.tpl-fields summary { cursor: pointer; font-size: var(--text-sm); color: var(--brand-ink); }
+.tpl-fields dl { margin: var(--sp-2) 0 0; display: grid; gap: var(--sp-1); font-size: var(--text-sm); }
+.tpl-fields dl > div { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.tpl-fields dt code { font-family: var(--f-mono); }
+.tpl-fields dd { margin: 0; color: var(--muted); }
+.tpl-preview { padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-sm); line-height: 1.5; white-space: pre-wrap; }
+.tpl-preview p { margin: 0 0 var(--sp-2); }
+.tpl-preview-subject { font-weight: 600; }

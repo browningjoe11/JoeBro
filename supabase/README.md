@@ -43,6 +43,24 @@ Everyone signed in and switched on can read settings; only admins change them.
 
 `functions/invite-user` sends a Supabase invite email and sets the new person's role. It uses the secret key that Supabase injects into every edge function only to send the invite (nothing to configure); checking that the caller is an active admin and setting the role run as the caller, so row-level security decides. (This project does not grant tables to `service_role`, so the function must not read tables with the secret key.) Deploy or update it from the Supabase dashboard (Edge Functions → Deploy a new function → via editor, name `invite-user`, paste `functions/invite-user/index.ts`) or with `supabase functions deploy invite-user`. Supabase's built-in email sends only a few messages per hour; a custom SMTP sender (Resend, planned) lifts that.
 
+## Estimate emails (chunk S6)
+
+- `email_templates`: the wording of customer emails, with `{{merge_fields}}` the app fills in per customer (`customer_first_name`, `property`, `scope`, `total`, `valid_until`, `sender_first_name`...; the full list is `MERGE_FIELDS` in `src/core/email/types.ts`). One main template per kind (`is_default`), plus at most one live template per trade. Everyone signed in reads them; admins add and change them (Settings > Email templates). Retired with `active = false`, never deleted.
+- `estimate_emails`: the log of every estimate email, by `method` `sent` (through the app) or `manual` (sent from someone's own email app and marked as sent). Sales and admins read and add rows, logged under their own login and only for an estimate on that ticket; rows are never changed. A trigger adds an `email` entry to the ticket's timeline (`ticket_events.kind` now allows `email`).
+
+### Sending (edge function)
+
+`functions/send-estimate-email` sends through [Resend](https://resend.com) (free tier: 3,000 emails a month, 100 a day) with the PDF attached and Reply-To set to the sender, then logs the row as the caller. Only active admins and sales may send. `GET` answers `{ ready }`; until it is ready, the app offers "Open in my email app" and "Mark as sent" instead.
+
+It needs two Edge Function secrets:
+
+| Secret | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | A Resend API key with sending access |
+| `EMAIL_FROM` | The from address, on a domain verified in Resend, e.g. `estimates@yourdomain.com` (the app puts the sender's name in front) |
+
+Set them either as GitHub repository secrets with the same names (the `Edge functions` workflow copies them over on its next run; run it by hand from the Actions tab after adding them), or in the Supabase dashboard under Edge Functions → Secrets. `.github/workflows/functions.yml` deploys the function whenever `supabase/functions` changes on main (needs `SUPABASE_ACCESS_TOKEN`).
+
 ## Calendar (chunk S8)
 
 `calendar_events` holds everything on the shared calendar: site visits, jobs and other bookings, each with a start and end time. Built for the later chunks:

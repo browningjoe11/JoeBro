@@ -15,6 +15,7 @@ import { ImportProvider, memoryImport, type ImportBackend } from "./core/import"
 import { EstimatesProvider, memoryEstimates, type EstimatesBackend } from "./core/estimate";
 import { memorySignatures, SignaturesProvider, type SignatureBackend } from "./core/signature";
 import { memoryPhotos, PhotosProvider, type PhotosBackend } from "./core/photos";
+import { EmailProvider, memoryEmail, type EmailBackend } from "./core/email";
 import { MODULES, modulesFor } from "./modules/registry";
 
 interface AppProps {
@@ -44,6 +45,8 @@ interface AppProps {
   signatures?: SignatureBackend;
   /** Where before and after photos live. Preview mode keeps them in memory. */
   photos?: PhotosBackend;
+  /** Email templates, the estimate email log and the send service. Preview mode keeps them in memory and doesn't send. */
+  email?: EmailBackend;
 }
 
 type Backends = {
@@ -58,10 +61,11 @@ type Backends = {
   estimates?: EstimatesBackend;
   signatures?: SignatureBackend;
   photos?: PhotosBackend;
+  email?: EmailBackend;
 };
 
-export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos }: AppProps) {
-  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos };
+export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email }: AppProps) {
+  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email };
   if (!auth) return <PreviewApp initialRole={initialRole} backends={backends} />;
   return (
     <AuthProvider client={auth}>
@@ -111,7 +115,8 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
   const [fallback] = useState(() => {
     // Tickets read customer details from the contacts store, as the database joins them, so edits show everywhere.
     const contacts = memoryContacts().backend;
-    const tickets = memoryTickets({ contacts }).backend;
+    const mem = memoryTickets({ contacts });
+    const tickets = mem.backend;
     return {
       settings: memorySettings().backend,
       tickets,
@@ -125,6 +130,12 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
       geo: memoryGeo().backend,
       signatures: memorySignatures().backend,
       photos: memoryPhotos().backend,
+      // Logged emails show on the ticket's timeline, as the database trigger does.
+      email: memoryEmail({
+        onLogged: (e) => {
+          mem.logEmail(e.ticketId, { to: e.to, subject: e.subject, version: e.version, total: e.total, method: e.method }, e.sentBy);
+        },
+      }).backend,
     };
   });
   return (
@@ -139,7 +150,9 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
                     <ImportProvider backend={backends.crmImport ?? fallback.crmImport}>
                       <EstimatesProvider backend={backends.estimates ?? fallback.estimates}>
                         <SignaturesProvider backend={backends.signatures ?? fallback.signatures}>
-                          <PhotosProvider backend={backends.photos ?? fallback.photos}>{children}</PhotosProvider>
+                          <PhotosProvider backend={backends.photos ?? fallback.photos}>
+                            <EmailProvider backend={backends.email ?? fallback.email}>{children}</EmailProvider>
+                          </PhotosProvider>
                         </SignaturesProvider>
                       </EstimatesProvider>
                     </ImportProvider>

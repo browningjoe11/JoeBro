@@ -1,0 +1,151 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail } from "./types";
+
+type Row = Record<string, unknown>;
+const s = (v: unknown) => (typeof v === "string" ? v : "");
+const FUNCTION = "send-estimate-email";
+const TEMPLATE_COLUMNS = "id, kind, name, trade, subject, body, is_default, active";
+const SENT_COLUMNS = "id, ticket_id, estimate_id, version, to_email, subject, total, method, sent_by, sent_at";
+
+const toTemplate = (r: Row): EmailTemplate => ({
+  id: s(r.id),
+  kind: "estimate",
+  name: s(r.name),
+  trade: (r.trade as string | null) ?? null,
+  subject: s(r.subject),
+  body: s(r.body),
+  isDefault: !!r.is_default,
+  active: !!r.active,
+});
+
+const toSent = (r: Row): SentEmail => ({
+  id: s(r.id),
+  ticketId: s(r.ticket_id),
+  estimateId: s(r.estimate_id),
+  version: Number(r.version),
+  to: s(r.to_email),
+  subject: s(r.subject),
+  total: Number(r.total),
+  method: r.method === "manual" ? "manual" : "sent",
+  sentBy: (r.sent_by as string | null) ?? null,
+  sentAt: s(r.sent_at),
+});
+
+function fail(error: { message: string } | null): void {
+  if (!error) return;
+  const m = error.message;
+  if (/email_templates_one_per_trade/.test(m)) throw new Error("There's already a template for that trade.");
+  if (/email_templates_default_live/.test(m)) throw new Error("The main template is for any job and can't be switched off.");
+  if (/estimate_emails_to_shape/.test(m)) throw new Error("That doesn't look like an email address.");
+  if (/row-level security|permission denied/i.test(m)) throw new Error("Your role can't do that.");
+  throw new Error(m);
+}
+
+/** The function's { error } text, or a plain message when it couldn't be reached (not deployed yet). */
+async function functionError(error: unknown): Promise<Error> {
+  const context = (error as { context?: Response }).context;
+  let message = error instanceof Error ? error.message : String(error);
+  let code: string | undefined;
+  try {
+    const body = context ? await context.json() : null;
+    if (body?.error) message = body.error;
+    code = body?.code;
+  } catch {
+    /* keep the generic message */
+  }
+  if (code === "not_configured") return new EmailNotReadyError(message);
+  if (/Failed to send a request|FunctionsFetchError|not found|404/i.test(message)) return new EmailNotReadyError("The email service isn't deployed yet.");
+  return new Error(message);
+}
+
+export function supabaseEmail(sb: SupabaseClient): EmailBackend {
+  return {
+    async templates() {
+      const { data, error } = await sb.from("email_templates").select(TEMPLATE_COLUMNS).order("is_default", { ascending: false }).order("name");
+      fail(error);
+      return (data ?? []).map((r) => toTemplate(r as Row));
+    },
+    async saveTemplate(input) {
+      const problem = checkTemplate(input);
+      if (problem) throw new Error(problem);
+      const row = {
+        kind: input.kind,
+        name: input.name.trim(),
+        trade: input.trade?.trim() || null,
+        subject: input.subject.trim(),
+        body: input.body,
+        is_default: input.isDefault,
+        active: input.active,
+      };
+      if (input.isDefault && input.id) {
+        // Only one main template: clear the old one first (the unique index would refuse two).
+        const { error } = await sb.from("email_templates").update({ is_default: false }).eq("kind", input.kind).eq("is_default", true).neq("id", input.id);
+        fail(error);
+      }
+      const q = input.id ? sb.from("email_templates").update(row).eq("id", input.id) : sb.from("email_templates").insert(row);
+      const { data, error } = await q.select(TEMPLATE_COLUMNS).single();
+      fail(error);
+      return toTemplate(data as Row);
+    },
+    async status() {
+      try {
+        const { data, error } = await sb.functions.invoke(FUNCTION, { method: "GET" });
+        if (error) throw error;
+        return { ready: !!data?.ready, reason: data?.reason };
+      } catch (e) {
+        const err = await functionError(e);
+        return { ready: false, reason: err.message };
+      }
+    },
+    async sendEstimate(req) {
+      const { data, error } = await sb.functions.invoke(FUNCTION, {
+        body: {
+          ticketId: req.ticketId,
+          estimateId: req.estimateId,
+          version: req.version,
+          total: req.total,
+          to: req.to,
+          subject: req.subject,
+          body: req.body,
+          html: req.html,
+          text: req.text,
+          replyTo: req.replyTo,
+          fromName: req.fromName,
+          bcc: req.copyMe ? req.senderEmail : null,
+          pdf: req.pdf,
+        },
+      });
+      if (error) throw await functionError(error);
+      if (data?.error) throw new Error(data.error);
+      if (data?.warning) throw new Error(data.warning);
+      return toSent(data.row as Row);
+    },
+    async logManual(req, actorId) {
+      const { data, error } = await sb
+        .from("estimate_emails")
+        .insert({
+          ticket_id: req.ticketId,
+          estimate_id: req.estimateId,
+          version: req.version,
+          to_email: req.to.trim(),
+          subject: req.subject,
+          body: req.body,
+          total: req.total,
+          method: "manual",
+          sent_by: actorId,
+        })
+        .select(SENT_COLUMNS)
+        .single();
+      fail(error);
+      return toSent(data as Row);
+    },
+    async sent({ estimateId, ticketId }) {
+      let q = sb.from("estimate_emails").select(SENT_COLUMNS).order("sent_at", { ascending: false });
+      if (estimateId) q = q.eq("estimate_id", estimateId);
+      if (ticketId) q = q.eq("ticket_id", ticketId);
+      const { data, error } = await q;
+      fail(error);
+      return (data ?? []).map((r) => toSent(r as Row));
+    },
+  };
+}
