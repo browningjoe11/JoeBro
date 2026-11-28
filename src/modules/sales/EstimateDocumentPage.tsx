@@ -13,8 +13,10 @@ import {
 } from "../../core/estimate";
 import { ModulePage } from "../../core/ModulePage";
 import { useSettings } from "../../core/settings";
-import { useTickets, type Ticket } from "../../core/tickets";
+import { useEmail, type SentEmail } from "../../core/email";
+import { STAGE_LABELS, useTickets, type Ticket } from "../../core/tickets";
 import { Button, SelectField } from "../../ui";
+import { EmailEstimateSheet } from "./EmailEstimateSheet";
 import { EstimateSheet } from "./EstimateSheet";
 import { formatDateTime, formatMoney } from "./format";
 
@@ -38,6 +40,21 @@ export function EstimateDocumentPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const email = useEmail();
+  const [emailing, setEmailing] = useState(false);
+  const [sentList, setSentList] = useState<SentEmail[]>([]);
+  const [justSent, setJustSent] = useState<{ e: SentEmail; moved: boolean } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    email
+      .sent({ estimateId: id })
+      .then((l) => live && setSentList(l))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [email, id, justSent]);
 
   useEffect(() => {
     let live = true;
@@ -85,6 +102,12 @@ export function EstimateDocumentPage() {
       calculateEstimate(source.lines),
     );
   }, [estimate, version, ticket, company, detail]);
+
+  async function afterSent(e: SentEmail, moved: boolean) {
+    setEmailing(false);
+    setJustSent({ e, moved });
+    if (ticket) setTicket(await tickets.get(ticket.number));
+  }
 
   function pick(next: { version?: string; detail?: DetailLevel }) {
     const p = new URLSearchParams(params);
@@ -158,12 +181,31 @@ export function EstimateDocumentPage() {
           <option value="itemized">Every line, itemized</option>
         </SelectField>
         <div className="estdoc-actions">
-          <Button variant="primary" disabled={busy} onClick={() => void download()}>
+          {ticket && (
+            <Button variant="primary" disabled={doc.isDraft} onClick={() => setEmailing(true)} title={doc.isDraft ? "Pick a saved version to email it." : undefined}>
+              Email customer
+            </Button>
+          )}
+          <Button disabled={busy} onClick={() => void download()}>
             {busy ? "Making PDF…" : "Download PDF"}
           </Button>
           <Button onClick={() => window.print()}>Print</Button>
         </div>
       </div>
+      {doc.isDraft && ticket && (
+        <p className="settings-help estdoc-noprint">Only a saved version can be emailed, so the customer gets exactly what you saved. Save a version in the builder, or pick one above.</p>
+      )}
+      {justSent && (
+        <p className="email-sent-note estdoc-noprint" role="status">
+          {justSent.e.method === "manual" ? "Logged as sent" : "Sent"} to {justSent.e.to}.{justSent.moved && ticket ? ` Ticket #${ticket.number} moved to ${STAGE_LABELS.estimate_sent}.` : ""}
+        </p>
+      )}
+      {!justSent && sentList.length > 0 && (
+        <p className="settings-help estdoc-noprint">
+          Last emailed {formatDateTime(sentList[0].sentAt)} to {sentList[0].to} (version {sentList[0].version}
+          {sentList[0].method === "manual" ? ", sent from their own email" : ""}).
+        </p>
+      )}
       {missingVersion && (
         <p className="settings-error estdoc-noprint" role="alert">
           There's no version {wanted}; showing the current draft instead.
@@ -184,6 +226,9 @@ export function EstimateDocumentPage() {
       <div className="estdoc-stage">
         <EstimateSheet doc={doc} logoUrl={company.logoDataUrl} />
       </div>
+      {ticket && !doc.isDraft && (
+        <EmailEstimateSheet open={emailing} onClose={() => setEmailing(false)} doc={doc} estimateId={estimate.id} ticket={ticket} onSent={(e, moved) => void afterSent(e, moved)} />
+      )}
     </ModulePage>
   );
 }

@@ -398,5 +398,8 @@ export function memoryTickets(opts: { empty?: boolean; people?: Person[]; contac
       });
     },
   };
-  return { backend };
+  /** What the estimate_emails trigger does in the database: puts a sent email on the ticket's timeline. */
+  const logEmail = (ticketId: string, data: Record<string, unknown>, actorId: string | null) =>
+    log({ ticketId, kind: "email", fromStage: null, toStage: null, data, actorId: actor(actorId) });
+  return { backend, logEmail };
 }
