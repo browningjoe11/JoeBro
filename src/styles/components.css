@@ -102,7 +102,7 @@
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--line); }
 .sheet-head h2 { font-size: var(--text-xl); text-transform: uppercase; }
 .sheet-body { flex: 1; overflow-y: auto; padding: var(--sp-5); display: grid; gap: var(--sp-4); align-content: start; }
-.sheet-foot { display: flex; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--line); padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px)); }
+.sheet-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--line); padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px)); }
 @keyframes sheet-in-right { from { transform: translateX(40px); opacity: 0; } }
 @keyframes sheet-in-up { from { transform: translateY(40px); opacity: 0; } }
 @media (max-width: 900px) {

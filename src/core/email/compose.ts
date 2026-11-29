@@ -5,11 +5,11 @@
  */
 import type { EstimateDocument } from "../estimate/document";
 import type { CompanySettings } from "../settings/types";
-import { MERGE_FIELDS, type EmailTemplate, type MergeKey, type MergeValues } from "./types";
+import { MERGE_FIELDS, type EmailTemplate, type MergeField, type MergeKey, type MergeValues, type TemplateKind, type VisitMergeValues } from "./types";
 
-/** The active template for this trade, else the main (default) one. */
-export function pickTemplate(templates: EmailTemplate[], trade: string | null | undefined): EmailTemplate | null {
-  const live = templates.filter((t) => t.active);
+/** The active template of this kind for this trade, else the kind's main (default) one. */
+export function pickTemplate(templates: EmailTemplate[], trade: string | null | undefined, kind: TemplateKind = "estimate"): EmailTemplate | null {
+  const live = templates.filter((t) => t.active && (t.kind ?? "estimate") === kind);
   const t = (trade ?? "").trim().toLowerCase();
   return (t && live.find((x) => (x.trade ?? "").trim().toLowerCase() === t)) || live.find((x) => x.isDefault) || live[0] || null;
 }
@@ -57,28 +57,73 @@ export function mergeValues({ doc, ticket, sender, company, signingLink }: Merge
 /** Sample values for the template preview in Settings. */
 export const SAMPLE_VALUES = Object.fromEntries(MERGE_FIELDS.map((f) => [f.key, f.sample])) as MergeValues;
 
-const FIELD = /\{\{\s*([a-z_]+)\s*\}\}/g;
-const KNOWN = new Set<string>(MERGE_FIELDS.map((f) => f.key));
+/** Sample values for any list of merge fields. */
+export const samplesFor = (fields: readonly MergeField[]): Record<string, string> => Object.fromEntries(fields.map((f) => [f.key, f.sample]));
 
-export interface Filled {
+const longDay = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
+const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
+/** "Tuesday, December 2" (the year is added when it isn't this year's). */
+export function visitDateText(start: Date, now: Date = new Date()): string {
+  const day = longDay.format(start);
+  return start.getFullYear() === now.getFullYear() ? day : `${day}, ${start.getFullYear()}`;
+}
+
+/** "9:00 AM to 10:00 AM". */
+export const visitTimeText = (start: Date, end: Date) => `${clock.format(start)} to ${clock.format(end)}`;
+
+export interface VisitMergeSource {
+  ticket: { customer: string; site: string; title: string };
+  visit: { start: string; end: string; visitorName: string };
+  sender: { name: string };
+  company: Pick<CompanySettings, "name" | "phone">;
+  now?: Date;
+}
+
+/** Every merge field's value for a site visit confirmation. */
+export function visitMergeValues({ ticket, visit, sender, company, now }: VisitMergeSource): VisitMergeValues {
+  const start = new Date(visit.start);
+  const end = new Date(visit.end);
+  return {
+    customer_first_name: firstNameOf(ticket.customer),
+    customer_name: ticket.customer.trim(),
+    property: ticket.site.trim(),
+    job_title: ticket.title.trim(),
+    visit_date: visitDateText(start, now),
+    visit_time: visitTimeText(start, end),
+    visitor_name: (visit.visitorName || sender.name).trim(),
+    sender_first_name: firstNameOf(sender.name),
+    sender_name: sender.name.trim(),
+    company_name: company.name.trim(),
+    company_phone: company.phone.trim(),
+  };
+}
+
+const FIELD = /\{\{\s*([a-z_]+)\s*\}\}/g;
+
+export interface Filled<K extends string = MergeKey> {
   text: string;
   /** Fields the template uses that came out blank (worth a look before sending). */
-  blank: MergeKey[];
+  blank: K[];
   /** {{names}} that aren't merge fields, left as typed. */
   unknown: string[];
 }
 
-/** Replaces {{field}} with its value. Unknown names are left as typed so they're easy to spot. */
-export function fillTemplate(text: string, values: MergeValues): Filled {
-  const blank = new Set<MergeKey>();
+/**
+ * Replaces {{field}} with its value. Unknown names are left as typed so they're easy to spot.
+ * `fields` is the kind's merge field list (estimate fields by default).
+ */
+export function fillTemplate<K extends string = MergeKey>(text: string, values: Record<K, string>, fields: readonly MergeField[] = MERGE_FIELDS): Filled<K> {
+  const known = new Set<string>(fields.map((f) => f.key));
+  const blank = new Set<K>();
   const unknown = new Set<string>();
   const out = text.replace(FIELD, (whole, key: string) => {
-    if (!KNOWN.has(key)) {
+    if (!known.has(key)) {
       unknown.add(key);
       return whole;
     }
-    const v = values[key as MergeKey] ?? "";
-    if (!v.trim()) blank.add(key as MergeKey);
+    const v = values[key as K] ?? "";
+    if (!v.trim()) blank.add(key as K);
     return v;
   });
   return { text: out, blank: [...blank], unknown: [...unknown] };

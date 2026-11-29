@@ -169,7 +169,7 @@ describe("signing", () => {
   });
 
   it("puts the signing link in the main estimate email", async () => {
-    const r = await db.query<{ body: string }>("select body from email_templates where is_default");
+    const r = await db.query<{ body: string }>("select body from email_templates where is_default and kind = 'estimate'");
     expect(r.rows[0].body).toContain("{{signing_link}}");
   });
 });

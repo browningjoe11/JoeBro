@@ -1,4 +1,16 @@
-import { checkTemplate, DEFAULT_ESTIMATE_BODY, DEFAULT_ESTIMATE_SUBJECT, EmailNotReadyError, isEmail, type EmailBackend, type EmailTemplate, type SentEmail } from "./types";
+import {
+  checkTemplate,
+  DEFAULT_ESTIMATE_BODY,
+  DEFAULT_ESTIMATE_SUBJECT,
+  DEFAULT_VISIT_BODY,
+  DEFAULT_VISIT_SUBJECT,
+  EmailNotReadyError,
+  isEmail,
+  type EmailBackend,
+  type EmailTemplate,
+  type SentEmail,
+  type SentVisitEmail,
+} from "./types";
 
 export interface MemoryEmailOptions {
   /** Pretend the email service is set up (tests); preview mode leaves it off. */
@@ -6,6 +18,8 @@ export interface MemoryEmailOptions {
   templates?: EmailTemplate[];
   /** Called after each logged email, so preview tickets can show it on their timeline. */
   onLogged?: (e: SentEmail) => void | Promise<void>;
+  /** Called after each logged site visit confirmation (S9). */
+  onVisitLogged?: (e: SentVisitEmail) => void | Promise<void>;
 }
 
 export const DEFAULT_TEMPLATE: EmailTemplate = {
@@ -19,10 +33,22 @@ export const DEFAULT_TEMPLATE: EmailTemplate = {
   active: true,
 };
 
+export const DEFAULT_VISIT_TEMPLATE: EmailTemplate = {
+  id: "tpl-visit",
+  kind: "site_visit",
+  name: "Site visit confirmation",
+  trade: null,
+  subject: DEFAULT_VISIT_SUBJECT,
+  body: DEFAULT_VISIT_BODY,
+  isDefault: true,
+  active: true,
+};
+
 /** Templates and sent emails kept in memory for preview mode and tests. Same rules as the database. */
 export function memoryEmail(opts: MemoryEmailOptions = {}) {
-  let templates: EmailTemplate[] = structuredClone(opts.templates ?? [DEFAULT_TEMPLATE]);
+  let templates: EmailTemplate[] = structuredClone(opts.templates ?? [DEFAULT_TEMPLATE, DEFAULT_VISIT_TEMPLATE]);
   const sent: SentEmail[] = [];
+  const visits: SentVisitEmail[] = [];
   const outbox: unknown[] = [];
   let n = 0;
   const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -32,6 +58,14 @@ export function memoryEmail(opts: MemoryEmailOptions = {}) {
     const row: SentEmail = { ...e, id: `mail-${++n}`, sentAt: new Date().toISOString() };
     sent.unshift(row);
     await opts.onLogged?.(row);
+    return structuredClone(row);
+  }
+
+  async function logVisit(e: Omit<SentVisitEmail, "id" | "sentAt">): Promise<SentVisitEmail> {
+    if (!isEmail(e.to)) throw new Error("Enter the customer's email address.");
+    const row: SentVisitEmail = { ...e, id: `visit-mail-${++n}`, sentAt: new Date().toISOString() };
+    visits.unshift(row);
+    await opts.onVisitLogged?.(row);
     return structuredClone(row);
   }
 
@@ -71,6 +105,20 @@ export function memoryEmail(opts: MemoryEmailOptions = {}) {
       await tick();
       return structuredClone(sent.filter((s) => (!estimateId || s.estimateId === estimateId) && (!ticketId || s.ticketId === ticketId)));
     },
+    async sendVisit(req, actorId) {
+      await tick();
+      if (!opts.ready) throw new EmailNotReadyError();
+      outbox.push(structuredClone(req));
+      return logVisit({ ticketId: req.ticketId, eventId: req.eventId, visitStart: req.visitStart, to: req.to.trim(), subject: req.subject, method: "sent", sentBy: actorId });
+    },
+    async logVisitManual(req, actorId) {
+      await tick();
+      return logVisit({ ticketId: req.ticketId, eventId: req.eventId, visitStart: req.visitStart, to: req.to.trim(), subject: req.subject, method: "manual", sentBy: actorId });
+    },
+    async visitEmails(ticketId) {
+      await tick();
+      return structuredClone(visits.filter((v) => v.ticketId === ticketId));
+    },
   };
-  return { backend, sent, outbox };
+  return { backend, sent, visits, outbox };
 }

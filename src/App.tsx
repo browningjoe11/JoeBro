@@ -150,6 +150,9 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
         onLogged: (e) => {
           mem.logEmail(e.ticketId, { to: e.to, subject: e.subject, version: e.version, total: e.total, method: e.method }, e.sentBy);
         },
+        onVisitLogged: (e) => {
+          mem.logEmail(e.ticketId, { type: "site_visit", to: e.to, subject: e.subject, visit_start: e.visitStart, method: e.method }, e.sentBy);
+        },
       }).backend,
     };
   });

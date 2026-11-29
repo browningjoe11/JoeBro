@@ -100,6 +100,6 @@ describe("memoryEmail", () => {
     const roof = await backend.saveTemplate({ kind: "estimate", name: "Roofing", trade: "Roofing", subject: "s", body: "b", isDefault: false, active: true });
     await expect(backend.saveTemplate({ kind: "estimate", name: "Roof 2", trade: "roofing", subject: "s", body: "b", isDefault: false, active: true })).rejects.toThrow(/already a template/);
     await backend.saveTemplate({ ...roof, trade: null, isDefault: true });
-    expect((await backend.templates()).filter((t) => t.isDefault).map((t) => t.id)).toEqual([roof.id]);
+    expect((await backend.templates()).filter((t) => t.isDefault && t.kind === "estimate").map((t) => t.id)).toEqual([roof.id]);
   });
 });

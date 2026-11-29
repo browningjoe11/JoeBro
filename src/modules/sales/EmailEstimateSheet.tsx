@@ -84,7 +84,7 @@ export function EmailEstimateSheet({ open, onClose, doc, estimateId, ticket, onS
       try {
         const [ts, st, sig] = await Promise.all([email.templates(), email.status(), user.id ? signatures.get(user.id) : Promise.resolve(null)]);
         if (!live) return;
-        setTemplates(ts);
+        setTemplates(ts.filter((t) => t.kind === "estimate"));
         setStatus(st);
         setSignature(sig);
       } catch (e) {

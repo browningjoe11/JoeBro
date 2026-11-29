@@ -4,6 +4,8 @@ import { CONTACT_EDITOR_ROLES, mergeTimeline, useContacts, type Contact, type Co
 import { ModulePage } from "../../core/ModulePage";
 import { TicketPhotosSection } from "../onsite/TicketPhotos";
 import { TicketEstimates } from "../sales/TicketEstimates";
+import { TicketSiteVisits } from "../sales/SiteVisits";
+import { VISIT_BOOKER_ROLES } from "../../core/visits";
 import { useCurrentUser } from "../../core/currentUser";
 import { useSettings } from "../../core/settings";
 import {
@@ -40,6 +42,7 @@ export function TicketDetail() {
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [losing, setLosing] = useState(false);
+  const [booking, setBooking] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -157,7 +160,13 @@ export function TicketDetail() {
         {moves.length > 0 ? (
           <div className="ticket-moves">
             {forward.map((m) => (
-              <Button key={m.to} variant={isBack(m) ? "secondary" : "primary"} disabled={moving} onClick={() => void move(m.to)}>
+              <Button
+                key={m.to}
+                variant={isBack(m) ? "secondary" : "primary"}
+                disabled={moving}
+                // Booking a site visit picks the time first; saving the booking moves the ticket.
+                onClick={() => (m.to === "site_visit" && m.from === "lead" && VISIT_BOOKER_ROLES.includes(user.role) ? setBooking(true) : void move(m.to))}
+              >
                 {m.label}
               </Button>
             ))}
@@ -178,6 +187,8 @@ export function TicketDetail() {
       </div>
 
       <DetailsSection ticket={t} people={people} canEdit={canEdit} onSaved={load} />
+
+      <TicketSiteVisits ticket={t} people={people} booking={booking} onBookingChange={setBooking} onChanged={load} />
 
       <TicketEstimates ticketId={t.id} ticketNumber={t.number} />
 
