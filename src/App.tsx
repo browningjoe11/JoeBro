@@ -19,6 +19,7 @@ import { memoryUpsells, UpsellsProvider, type UpsellsBackend } from "./core/upse
 import { EmailProvider, memoryEmail, type EmailBackend } from "./core/email";
 import { memorySigning, SigningProvider, type SigningBackend } from "./core/esign";
 import { SignEstimatePage } from "./modules/sales/SignEstimatePage";
+import { FirstRunSetup, GoogleCallbackPage, MailboxProvider, memoryMailbox, type MailboxBackend } from "./core/mailbox";
 import { memoryNotices, NoticeProvider, type NoticeBackend } from "./core/notice";
 import { buildScope, CompletionProvider, memoryCompletion, type CompletionBackend } from "./core/completion";
 import { MODULES, modulesFor } from "./modules/registry";
@@ -60,6 +61,8 @@ interface AppProps {
   notices?: NoticeBackend;
   /** Completion reports (M4). Preview mode keeps them in memory. */
   completion?: CompletionBackend;
+  /** The signed-in person's own Gmail connection. Preview mode pretends Google isn't set up. */
+  mailbox?: MailboxBackend;
 }
 
 type Backends = {
@@ -78,10 +81,11 @@ type Backends = {
   email?: EmailBackend;
   notices?: NoticeBackend;
   completion?: CompletionBackend;
+  mailbox?: MailboxBackend;
 };
 
-export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, signing, completion }: AppProps) {
-  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, completion };
+export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, signing, completion, mailbox }: AppProps) {
+  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, completion, mailbox };
   const [previewSigning] = useState(() => memorySigning());
   const main = !auth ? (
     <PreviewApp initialRole={initialRole} backends={backends} />
@@ -123,7 +127,9 @@ function SignedInApp({ backends }: { backends: Backends }) {
         role: profile.role,
       }}
     >
-      <AppRoutes role={profile.role} account={account} />
+      <FirstRunSetup userId={profile.id} role={profile.role} name={profile.fullName}>
+        <AppRoutes role={profile.role} account={account} />
+      </FirstRunSetup>
     </WithData>
   );
 }
@@ -178,6 +184,7 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
       crews: memoryCrews().backend,
       geo: memoryGeo().backend,
       signatures: memorySignatures().backend,
+      mailbox: memoryMailbox().backend,
       photos,
       upsells,
       // Logged emails show on the ticket's timeline, as the database trigger does.
@@ -208,6 +215,7 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
                     <ImportProvider backend={backends.crmImport ?? fallback.crmImport}>
                       <EstimatesProvider backend={backends.estimates ?? fallback.estimates}>
                         <SignaturesProvider backend={backends.signatures ?? fallback.signatures}>
+                          <MailboxProvider backend={backends.mailbox ?? fallback.mailbox}>
                           <PhotosProvider backend={backends.photos ?? fallback.photos}>
                             <UpsellsProvider backend={backends.upsells ?? fallback.upsells}>
                               <EmailProvider backend={backends.email ?? fallback.email}>
@@ -217,6 +225,7 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
                               </EmailProvider>
                             </UpsellsProvider>
                           </PhotosProvider>
+                          </MailboxProvider>
                         </SignaturesProvider>
                       </EstimatesProvider>
                     </ImportProvider>
@@ -244,6 +253,8 @@ function AppRoutes({ role, account, preview }: { role: Role; account?: Account; 
 
   return (
     <Routes>
+      {/* Google sends people back here after "Connect Gmail". */}
+      <Route path="connect/google" element={<GoogleCallbackPage />} />
       <Route element={<Layout modules={modules} account={account} preview={preview} company={company} />}>
         <Route index element={<Navigate to={home} replace />} />
         {modules.map(({ id, Page }) => (

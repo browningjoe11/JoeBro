@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { Link } from "react-router-dom";
 import { ColorPicker } from "../../core/crews";
 import { useCurrentUser } from "../../core/currentUser";
+import { ConnectGmail } from "../../core/mailbox";
 import { ModulePage } from "../../core/ModulePage";
 import { useSettings, type TeamMember } from "../../core/settings";
 import {
@@ -154,6 +155,13 @@ export function SignaturePage() {
                 </option>
               ))}
           </SelectField>
+        </div>
+      )}
+      {isMine && (
+        <div className="sig-mailbox">
+          <Section title="Send from my Gmail" storageKey="signature.gmail" info="Emails you send from the app go out from your own Gmail, with this signature.">
+            <ConnectGmail returnTo="/signature" />
+          </Section>
         </div>
       )}
       {!draft ? (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SendingFrom } from "../../core/mailbox";
 import { Link, useSearchParams } from "react-router-dom";
 import { addDays, formatRangeTitle, fromDateKey, startOfDay, toDateKey, useCalendar } from "../../core/calendar";
 import { CrewChip, useCrews } from "../../core/crews";
@@ -264,6 +265,7 @@ export function DayNotices() {
         </div>
       </div>
 
+      <SendingFrom status={status} />
       {notReady && (
         <p className="notice-setup" role="status">
           <strong>Sending from the app isn't switched on yet.</strong> {status?.reason} Until it is, open each message in your own email app, send it, then press "{sendLabel}" so it's logged and the jobs are confirmed.

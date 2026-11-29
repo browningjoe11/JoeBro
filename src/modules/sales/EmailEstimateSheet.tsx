@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { SendingFrom } from "../../core/mailbox";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../../core/currentUser";
 import {
@@ -208,6 +209,7 @@ export function EmailEstimateSheet({ open, onClose, doc, estimateId, ticket, onS
         <p className="settings-help">Loading…</p>
       ) : (
         <div className="email-compose">
+          <SendingFrom status={status} />
           {notReady && (
             <div className="email-notice" role="status">
               <strong>Sending from the app isn't switched on yet.</strong> Open this draft in your own email app (the PDF downloads so you can attach it), send it there, then

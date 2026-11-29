@@ -1,68 +1,25 @@
 // Supabase Edge Function: send-day-notices (roadmap chunk O5)
 //
-// Emails each customer booked on a day their arrival window, in one go,
-// through Resend's batch endpoint (up to 100 a request; the free tier allows
-// 100 emails a day and 3,000 a month), then logs each in day_notices, which
-// adds it to the ticket's timeline. The Resend key never reaches the browser.
+// Emails each customer booked on a day their arrival window, in one go, then
+// logs each in day_notices, which adds it to the ticket's timeline. They go
+// out from the sender's connected Gmail (one by one), else through Resend's
+// batch endpoint (up to 100 a request) from the shared EMAIL_FROM address.
+// See ../_shared/mailer.ts. With neither set up, GET answers { ready: false }
+// and the app offers the "send from my own email" route instead.
 //
-// Uses the same two Edge Function secrets as send-estimate-email:
-//   RESEND_API_KEY   a Resend API key with sending access
-//   EMAIL_FROM       the address emails come from, on a domain verified in Resend
-// Until both are set, GET answers { ready: false } and the app offers the
-// "send from my own email" route instead.
-//
-// GET  -> { ready, reason? }
+// GET  -> { ready, via?, from?, reason? }   (for the signed-in caller)
 // POST { notices: [{ eventId, ticketId, noticeDate, arrivalStart, arrivalEnd,
 //        to, subject, body, html, text }], replyTo?, fromName? }
 //      -> { rows: the logged day_notices rows }
 //
 // Only switched-on admins and operations may send. Log rows are written as
 // the caller, so the database's row-level security has the last word.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { callerFrom, cors } from "../_shared/http.ts";
+import { EMAIL, MailError, noteMailbox, resendMessage, routeFor, sendMail, statusOf, type Mail } from "../_shared/mailer.ts";
 
-const ALLOWED_ORIGINS = [/^https:\/\/([a-z0-9-]+\.)?joebro-8dc\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/];
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const BATCH = 100;
 const COLUMNS = "id, event_id, ticket_id, notice_date, arrival_start, arrival_end, to_email, subject, method, sent_by, sent_at";
-
-function cors(origin: string | null) {
-  const ok = origin && ALLOWED_ORIGINS.some((re) => re.test(origin));
-  return {
-    "Access-Control-Allow-Origin": ok ? origin! : "https://joebro-8dc.pages.dev",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    Vary: "Origin",
-  };
-}
-
-function envKey(classic: string, json: string): string | undefined {
-  const plain = Deno.env.get(classic);
-  if (plain) return plain;
-  try {
-    const all = JSON.parse(Deno.env.get(json) ?? "{}") as Record<string, string>;
-    return all.default ?? Object.values(all)[0];
-  } catch {
-    return undefined;
-  }
-}
-
-/** "Joe Browning" + "jobs@joebros.com" -> "Joe Browning <jobs@joebros.com>", with no characters that break the header. */
-function fromHeader(name: string, address: string): string {
-  const clean = name.replace(/[\r\n"<>]/g, "").trim().slice(0, 80);
-  const m = /<([^>]+)>/.exec(address);
-  const bare = (m ? m[1] : address).trim();
-  return clean ? `"${clean}" <${bare}>` : address.trim();
-}
-
-function setupProblem(): string | null {
-  const key = Deno.env.get("RESEND_API_KEY") ?? "";
-  const from = Deno.env.get("EMAIL_FROM") ?? "";
-  if (!key) return "The Resend key (RESEND_API_KEY) isn't set yet.";
-  const bare = (/<([^>]+)>/.exec(from)?.[1] ?? from).trim();
-  if (!EMAIL.test(bare)) return "The from address (EMAIL_FROM) isn't set yet.";
-  return null;
-}
 
 type Notice = {
   eventId?: string; ticketId?: string; noticeDate?: string; arrivalStart?: string; arrivalEnd?: string;
@@ -74,24 +31,15 @@ Deno.serve(async (req) => {
   const reply = (status: number, body: Record<string, unknown>) => new Response(JSON.stringify(body), { status, headers });
   if (req.method === "OPTIONS") return new Response("ok", { headers });
 
-  const problem = setupProblem();
-  if (req.method === "GET") return reply(200, problem ? { ready: false, reason: problem } : { ready: true });
+  const caller = await callerFrom(req);
+  if (req.method === "GET") return reply(200, statusOf(await routeFor(caller?.db ?? null)));
   if (req.method !== "POST") return reply(405, { error: "Use POST." });
-  if (problem) return reply(503, { error: problem, code: "not_configured" });
-
-  const url = Deno.env.get("SUPABASE_URL")!;
-  const publicKey = envKey("SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEYS");
-  if (!publicKey) return reply(500, { error: "The email service is missing its Supabase key." });
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!token) return reply(401, { error: "Please sign in again." });
-  const asCaller = createClient(url, publicKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  const { data: caller } = await asCaller.auth.getUser(token);
-  if (!caller?.user) return reply(401, { error: "Please sign in again." });
-  const { data: me } = await asCaller.from("profiles").select("role, active").eq("id", caller.user.id).maybeSingle();
+  if (!caller) return reply(401, { error: "Please sign in again." });
+  const { db: asCaller, userId } = caller;
+  const { data: me } = await asCaller.from("profiles").select("role, active").eq("id", userId).maybeSingle();
   if (!me || !me.active || !["admin", "operations"].includes(me.role)) return reply(403, { error: "Only operations and admins can send day notices." });
+  const route = await routeFor(asCaller);
+  if (route.via === "none") return reply(503, { error: route.reason, code: "not_configured" });
 
   let b: { notices?: Notice[]; replyTo?: string | null; fromName?: string };
   try {
@@ -119,49 +67,67 @@ Deno.serve(async (req) => {
     if (ticketOf.get(n.eventId!) !== n.ticketId) return reply(404, { error: `The booking for ${n.to} wasn't found. Reload the day and try again.` });
   }
 
-  const from = fromHeader(b.fromName ?? "", Deno.env.get("EMAIL_FROM")!);
-  const replyTo = b.replyTo && EMAIL.test(b.replyTo.trim()) ? b.replyTo.trim() : null;
+  const mailOf = (n: Notice): Mail => ({
+    to: [n.to!.trim()],
+    replyTo: b.replyTo,
+    fromName: b.fromName,
+    subject: n.subject!.replace(/[\r\n]+/g, " ").trim(),
+    html: n.html!,
+    text: n.text!,
+  });
+  const logRow = (n: Notice, providerId: string | null) => ({
+    event_id: n.eventId,
+    ticket_id: n.ticketId,
+    notice_date: n.noticeDate,
+    arrival_start: n.arrivalStart,
+    arrival_end: n.arrivalEnd,
+    to_email: n.to!.trim(),
+    subject: n.subject!.replace(/[\r\n]+/g, " ").trim(),
+    body: n.body ?? n.text,
+    method: "sent",
+    provider_id: providerId,
+    sent_by: userId,
+  });
   const rows: unknown[] = [];
+  const stopped = async (why: string) => {
+    await noteMailbox(asCaller, userId, route, why);
+    const sentSoFar = rows.length ? ` The first ${rows.length} went out and are logged.` : "";
+    return reply(rows.length ? 200 : 502, rows.length ? { rows, warning: `Some notices weren't sent: ${why}${sentSoFar}` } : { error: `The notices weren't sent: ${why}` });
+  };
+
+  if (route.via === "gmail") {
+    // From the sender's own Gmail, one at a time (Gmail has no batch send).
+    for (const n of notices) {
+      let id: string | null;
+      try {
+        id = (await sendMail(route, mailOf(n))).id;
+      } catch (e) {
+        return stopped(e instanceof MailError ? e.message : String(e));
+      }
+      const { data: logged, error } = await asCaller.from("day_notices").insert(logRow(n, id)).select(COLUMNS);
+      if (error) return reply(200, { rows, warning: `Sent, but the notice to ${n.to} couldn't be logged: ${error.message}` });
+      rows.push(...(logged ?? []));
+    }
+    await noteMailbox(asCaller, userId, route, null);
+    return reply(200, { rows });
+  }
+
+  // Shared Resend address: up to 100 per request.
   for (let i = 0; i < notices.length; i += BATCH) {
     const group = notices.slice(i, i + BATCH);
     const res = await fetch("https://api.resend.com/emails/batch", {
       method: "POST",
       headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-      body: JSON.stringify(
-        group.map((n) => ({
-          from,
-          to: [n.to!.trim()],
-          subject: n.subject!.replace(/[\r\n]+/g, " ").trim(),
-          html: n.html,
-          text: n.text,
-          ...(replyTo ? { reply_to: replyTo } : {}),
-        })),
-      ),
+      body: JSON.stringify(group.map((n) => resendMessage(mailOf(n)))),
     });
     const out = (await res.json().catch(() => ({}))) as { data?: { id?: string }[]; message?: string };
     if (!res.ok) {
       const why = out.message ?? `Resend answered ${res.status}.`;
-      const hint = /domain|verify/i.test(why) ? " Check the sending domain is verified in Resend." : "";
-      const sentSoFar = rows.length ? ` The first ${rows.length} went out and are logged.` : "";
-      return reply(rows.length ? 200 : 502, rows.length ? { rows, warning: `Some notices weren't sent: ${why}${hint}${sentSoFar}` } : { error: `The notices weren't sent: ${why}${hint}` });
+      return stopped(why + (/domain|verify/i.test(why) ? " Check the sending domain is verified in Resend." : ""));
     }
     const { data: logged, error } = await asCaller
       .from("day_notices")
-      .insert(
-        group.map((n, k) => ({
-          event_id: n.eventId,
-          ticket_id: n.ticketId,
-          notice_date: n.noticeDate,
-          arrival_start: n.arrivalStart,
-          arrival_end: n.arrivalEnd,
-          to_email: n.to!.trim(),
-          subject: n.subject!.replace(/[\r\n]+/g, " ").trim(),
-          body: n.body ?? n.text,
-          method: "sent",
-          provider_id: out.data?.[k]?.id ?? null,
-          sent_by: caller.user.id,
-        })),
-      )
+      .insert(group.map((n, k) => logRow(n, out.data?.[k]?.id ?? null)))
       .select(COLUMNS);
     if (error) return reply(200, { rows, warning: `Sent, but ${group.length === 1 ? "it" : "they"} couldn't be logged: ${error.message}` });
     rows.push(...(logged ?? []));

@@ -61,6 +61,22 @@ It needs two Edge Function secrets:
 
 Set them either as GitHub repository secrets with the same names (the `Edge functions` workflow copies them over on its next run; run it by hand from the Actions tab after adding them), or in the Supabase dashboard under Edge Functions → Secrets. `.github/workflows/functions.yml` deploys the function whenever `supabase/functions` changes on main (needs `SUPABASE_ACCESS_TOKEN`).
 
+## Send from your own Gmail
+
+Each login can connect their own Gmail ("Connect Gmail": in the first-login setup for admin, sales and operations, and on the Email signature page). Customer emails they send (estimates, site visit confirmations, day notices, and the signed copy of an estimate they sent the link for) then go out through the Gmail API from their address and show in their Sent folder. Without a connected Gmail the shared Resend address is used, and with neither the app offers the person's own email app.
+
+- `mail_accounts`: one row per login (`email`, encrypted `token_cipher`, `last_used_at`, `last_error`). People connect, update and remove their own; admins see who is connected and can remove anyone's. Nobody can select `token_cipher`: the edge functions read it through `my_mail_account()` (the caller's own) and `signing_sender_mailbox(token)` (for 15 minutes after a customer signs).
+- `functions/google-mail`: the Google sign-in (`start` gives the Google URL with a signed `state`, `finish` swaps the code, checks the `gmail.send` scope and stores the refresh token encrypted with AES-GCM), `test` and `disconnect` (also revokes at Google). Sending lives in `functions/_shared/mailer.ts`.
+
+Secrets (GitHub repository secrets, copied over by the `Edge functions` workflow):
+
+| Secret | What it is |
+| --- | --- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | A Google Cloud OAuth client (type Web application) with the Gmail API switched on and redirect URIs `https://joebro-8dc.pages.dev/connect/google` and `http://localhost:5173/connect/google` |
+| `MAIL_TOKEN_KEY` | Made by the workflow the first time, straight into the function secrets. Never change it: stored tokens can't be read without it and everyone would have to connect again |
+
+In Google Cloud: create a project, enable the Gmail API, set up the OAuth consent screen (External; scopes `email` and `gmail.send`), publish it to production (unverified apps show a warning screen but work for up to 100 people; in Testing mode connections expire after 7 days), then create the Web OAuth client.
+
 ## Calendar (chunk S8)
 
 `calendar_events` holds everything on the shared calendar: site visits, jobs and other bookings, each with a start and end time. Built for the later chunks:
