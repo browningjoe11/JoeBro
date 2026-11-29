@@ -1,15 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail } from "./types";
+import { checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail, type SentVisitEmail } from "./types";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const FUNCTION = "send-estimate-email";
+const VISIT_FUNCTION = "send-visit-email";
+const VISIT_COLUMNS = "id, ticket_id, event_id, visit_start, to_email, subject, method, sent_by, sent_at";
 const TEMPLATE_COLUMNS = "id, kind, name, trade, subject, body, is_default, active";
 const SENT_COLUMNS = "id, ticket_id, estimate_id, version, to_email, subject, total, method, sent_by, sent_at";
 
 const toTemplate = (r: Row): EmailTemplate => ({
   id: s(r.id),
-  kind: "estimate",
+  kind: r.kind === "site_visit" ? "site_visit" : "estimate",
   name: s(r.name),
   trade: (r.trade as string | null) ?? null,
   subject: s(r.subject),
@@ -31,12 +33,25 @@ const toSent = (r: Row): SentEmail => ({
   sentAt: s(r.sent_at),
 });
 
+const toVisit = (r: Row): SentVisitEmail => ({
+  id: s(r.id),
+  ticketId: s(r.ticket_id),
+  eventId: (r.event_id as string | null) ?? null,
+  visitStart: s(r.visit_start),
+  to: s(r.to_email),
+  subject: s(r.subject),
+  method: r.method === "manual" ? "manual" : "sent",
+  sentBy: (r.sent_by as string | null) ?? null,
+  sentAt: s(r.sent_at),
+});
+
 function fail(error: { message: string } | null): void {
   if (!error) return;
   const m = error.message;
   if (/email_templates_one_per_trade/.test(m)) throw new Error("There's already a template for that trade.");
   if (/email_templates_default_live/.test(m)) throw new Error("The main template is for any job and can't be switched off.");
-  if (/estimate_emails_to_shape/.test(m)) throw new Error("That doesn't look like an email address.");
+  if (/visit_emails_event_matches/.test(m)) throw new Error("That visit isn't on this ticket any more.");
+  if (/(estimate|visit)_emails_to_shape/.test(m)) throw new Error("That doesn't look like an email address.");
   if (/row-level security|permission denied/i.test(m)) throw new Error("Your role can't do that.");
   throw new Error(m);
 }
@@ -87,9 +102,9 @@ export function supabaseEmail(sb: SupabaseClient): EmailBackend {
       fail(error);
       return toTemplate(data as Row);
     },
-    async status() {
+    async status(kind) {
       try {
-        const { data, error } = await sb.functions.invoke(FUNCTION, { method: "GET" });
+        const { data, error } = await sb.functions.invoke(kind === "site_visit" ? VISIT_FUNCTION : FUNCTION, { method: "GET" });
         if (error) throw error;
         return { ready: !!data?.ready, reason: data?.reason };
       } catch (e) {
@@ -146,6 +161,51 @@ export function supabaseEmail(sb: SupabaseClient): EmailBackend {
       const { data, error } = await q;
       fail(error);
       return (data ?? []).map((r) => toSent(r as Row));
+    },
+    async sendVisit(req) {
+      const { data, error } = await sb.functions.invoke(VISIT_FUNCTION, {
+        body: {
+          ticketId: req.ticketId,
+          eventId: req.eventId,
+          visitStart: req.visitStart,
+          to: req.to,
+          subject: req.subject,
+          body: req.body,
+          html: req.html,
+          text: req.text,
+          replyTo: req.replyTo,
+          fromName: req.fromName,
+          bcc: req.copyMe ? req.senderEmail : null,
+          ics: req.ics,
+        },
+      });
+      if (error) throw await functionError(error);
+      if (data?.error) throw new Error(data.error);
+      if (data?.warning) throw new Error(data.warning);
+      return toVisit(data.row as Row);
+    },
+    async logVisitManual(req, actorId) {
+      const { data, error } = await sb
+        .from("visit_emails")
+        .insert({
+          ticket_id: req.ticketId,
+          event_id: req.eventId,
+          visit_start: req.visitStart,
+          to_email: req.to.trim(),
+          subject: req.subject,
+          body: req.body,
+          method: "manual",
+          sent_by: actorId,
+        })
+        .select(VISIT_COLUMNS)
+        .single();
+      fail(error);
+      return toVisit(data as Row);
+    },
+    async visitEmails(ticketId) {
+      const { data, error } = await sb.from("visit_emails").select(VISIT_COLUMNS).eq("ticket_id", ticketId).order("sent_at", { ascending: false });
+      fail(error);
+      return (data ?? []).map((r) => toVisit(r as Row));
     },
   };
 }
