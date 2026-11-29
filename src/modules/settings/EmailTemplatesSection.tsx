@@ -147,7 +147,7 @@ function TemplateSheet({ value, mains, onClose, onSaved }: { value: TemplateInpu
           value={t.kind}
           disabled={!!value.id}
           onChange={(e) => setKind(e.target.value as TemplateKind)}
-          info="Estimate emails go out with an estimate PDF. Site visit confirmations go out when a visit is booked."
+          info="Estimate emails go out with an estimate PDF. Site visit confirmations go out when a visit is booked. Day notices tell customers their arrival window (Operations > Notices)."
         >
           {KINDS.map((k) => (
             <option key={k} value={k}>

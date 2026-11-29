@@ -1,11 +1,12 @@
 /** Email templates and estimate emails (S6). */
 
 /** What an email template is for. Each kind has its own main template and merge fields. */
-export type TemplateKind = "estimate" | "site_visit";
+export type TemplateKind = "estimate" | "site_visit" | "day_notice";
 
 export const TEMPLATE_KIND_LABELS: Record<TemplateKind, string> = {
   estimate: "Estimate",
   site_visit: "Site visit confirmation",
+  day_notice: "Day notice",
 };
 
 /** One editable email template (table email_templates). */
@@ -63,8 +64,23 @@ export interface MergeField {
 }
 
 /** The merge fields a template of this kind can use. */
+/** The fields a day notice (O5) template can use, in the order they're listed. */
+export const DAY_NOTICE_FIELDS = [
+  { key: "customer_first_name", label: "Customer's first name", sample: "Dana" },
+  { key: "customer_name", label: "Customer's full name", sample: "Dana Whitfield" },
+  { key: "property", label: "Job site address", sample: "118 Fox Hall Dr, Dover" },
+  { key: "job_title", label: "Job name (from the ticket)", sample: "Deck rebuild" },
+  { key: "day", label: "The day, e.g. Tuesday, December 1", sample: "Tuesday, December 1" },
+  { key: "arrival_window", label: "Arrival window, e.g. between 8 and 10 AM", sample: "between 8 and 10 AM" },
+  { key: "crew_name", label: "Crew name", sample: "Crew A" },
+  { key: "sender_first_name", label: "Your first name", sample: "Joe" },
+  { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
+  { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
+  { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
+] as const;
+
 export function mergeFieldsFor(kind: TemplateKind): readonly MergeField[] {
-  return kind === "site_visit" ? VISIT_MERGE_FIELDS : MERGE_FIELDS;
+  return kind === "site_visit" ? VISIT_MERGE_FIELDS : kind === "day_notice" ? DAY_NOTICE_FIELDS : MERGE_FIELDS;
 }
 
 export type MergeKey = (typeof MERGE_FIELDS)[number]["key"];

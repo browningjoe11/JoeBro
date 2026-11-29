@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import { CHANGE_LABELS } from "../../core/contacts/changes";
 import { STAGE_LABELS, type Person, type Stage, type TicketEvent } from "../../core/tickets";
+import { fromDateKey } from "../../core/calendar";
+import { formatWindow } from "../../core/route/plan";
 import { formatDate, formatDateTime, formatMoney } from "./format";
+
+const NOTICE_DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
 
 const FIELD_LABELS: Record<string, string> = {
   title: "title",
@@ -96,6 +100,20 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
           </>
         );
       case "email": {
+        const d0 = e.data as { to?: string; subject?: string; estimate?: string; version?: number; total?: number; method?: string; notice?: string; day?: string; arrival_start?: string; arrival_end?: string };
+        if (d0.notice === "day") {
+          const d = d0;
+          const day = d.day ? fromDateKey(d.day) : null;
+          return (
+            <>
+              {d.method === "manual" ? "marked as sent from their own email" : "emailed"} the day notice
+              {day ? ` for ${NOTICE_DAY.format(day)}` : ""}
+              {d.arrival_start && d.arrival_end ? ` (${formatWindow(new Date(d.arrival_start), new Date(d.arrival_end))})` : ""} to{" "}
+              <strong>{String(d.to ?? "the customer")}</strong>
+              {d.subject && <span className="timeline-quote">Subject: {d.subject}</span>}
+            </>
+          );
+        }
         if (e.data.type === "site_visit") {
           const v = e.data as { to?: string; subject?: string; visit_start?: string; method?: string };
           return (
