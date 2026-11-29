@@ -38,6 +38,8 @@ export function memorySettings(seed: { team?: TeamMember[]; company?: Partial<Co
       await tick();
       if (!next.name.trim()) throw new Error("Company name is required.");
       if (!Number.isInteger(next.estimateValidDays) || next.estimateValidDays < 1 || next.estimateValidDays > 365) throw new Error("Keep estimates valid for 1 to 365 days.");
+      if (!Number.isInteger(next.invoiceDueDays) || next.invoiceDueDays < 0 || next.invoiceDueDays > 120) throw new Error("Make invoices due in 0 to 120 days.");
+      if (next.invoiceTerms.length > 5000) throw new Error("The invoice terms are too long. Keep them under 5,000 characters.");
       if (next.estimateTerms.length > 5000) throw new Error("The estimate terms are too long. Keep them under 5,000 characters.");
       company = structuredClone(next);
     },

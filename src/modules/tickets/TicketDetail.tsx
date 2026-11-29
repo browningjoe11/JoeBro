@@ -7,6 +7,7 @@ import { TicketUpsellsSection } from "../onsite/Upsells";
 import { CompleteJobSheet, TicketCompletionSection } from "../onsite/Completion";
 import { canComplete } from "../../core/completion";
 import { TicketEstimates } from "../sales/TicketEstimates";
+import { TicketInvoices } from "../invoicing/TicketInvoices";
 import { TicketSiteVisits } from "../sales/SiteVisits";
 import { VISIT_BOOKER_ROLES } from "../../core/visits";
 import { useCurrentUser } from "../../core/currentUser";
@@ -203,6 +204,8 @@ export function TicketDetail() {
       <TicketSiteVisits ticket={t} people={people} booking={booking} onBookingChange={setBooking} onChanged={load} />
 
       <TicketEstimates ticketId={t.id} ticketNumber={t.number} />
+
+      <TicketInvoices ticketId={t.id} stage={t.stage} />
 
       <TicketPhotosSection ticketId={t.id} />
 

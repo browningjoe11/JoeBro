@@ -46,6 +46,8 @@ export function supabaseSettings(sb: SupabaseClient): SettingsBackend {
         emailLogoUrl: data.email_logo_url ?? null,
         estimateTerms: s(data.estimate_terms),
         estimateValidDays: typeof data.estimate_valid_days === "number" ? data.estimate_valid_days : 30,
+        invoiceTerms: s(data.invoice_terms),
+        invoiceDueDays: typeof data.invoice_due_days === "number" ? data.invoice_due_days : 14,
         disabledModules: data.disabled_modules ?? [],
       } satisfies CompanySettings;
     },
@@ -66,6 +68,8 @@ export function supabaseSettings(sb: SupabaseClient): SettingsBackend {
           email_logo_url: c.logoDataUrl ? c.emailLogoUrl : null,
           estimate_terms: c.estimateTerms.trim(),
           estimate_valid_days: c.estimateValidDays,
+          invoice_terms: c.invoiceTerms.trim(),
+          invoice_due_days: c.invoiceDueDays,
           disabled_modules: c.disabledModules,
         })
         .eq("id", true);

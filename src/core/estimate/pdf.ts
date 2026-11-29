@@ -64,6 +64,25 @@ export async function logoAsPng(dataUrl: string | null): Promise<{ data: string;
 
 export interface PdfOptions {
   logo?: { data: string; width: number; height: number } | null;
+  /** Draws another kind of document (an invoice) with the same layout. */
+  variant?: PdfVariant;
+}
+
+export interface PdfVariant {
+  /** "INVOICE" */
+  heading: string;
+  /** Lines under the heading, e.g. "No. 1001", "Due: May 3, 2027". */
+  meta: string[];
+  /** "BILL TO" */
+  forLabel: string;
+  /** Rows after the total, e.g. payments and the balance due. */
+  after: { label: string; amount: string; strong?: boolean }[];
+  /** Customer signature lines at the end (estimates have them). */
+  signature: boolean;
+  /** Footer and file title, e.g. "Invoice 1001". */
+  footer: string;
+  /** Big note under the heading, e.g. "VOID". */
+  stamp?: string;
 }
 
 /** Builds the PDF and resolves to its bytes as a Blob. */
@@ -141,10 +160,13 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
   }
 
   // Title block on the right.
+  const v = opts.variant;
   font(22, "bold", ACCENT);
-  pdf.text("ESTIMATE", right, y + 18, { align: "right" });
+  pdf.text(pdfSafe(v?.heading ?? "ESTIMATE"), right, y + 18, { align: "right" });
   font(9, "normal", MUTED);
-  const meta = [doc.isDraft ? "Draft, not yet sent" : `No. ${doc.number}`, `Date: ${formatDocDate(doc.date)}`, `Valid until: ${formatDocDate(doc.validUntil)}`];
+  const meta = v
+    ? [...v.meta, ...(v.stamp ? [v.stamp] : [])]
+    : [doc.isDraft ? "Draft, not yet sent" : `No. ${doc.number}`, `Date: ${formatDocDate(doc.date)}`, `Valid until: ${formatDocDate(doc.validUntil)}`];
   meta.forEach((m, i) => pdf.text(pdfSafe(m), right, y + 34 + i * lineH(9), { align: "right" }));
   y = Math.max(cy, y + 34 + meta.length * lineH(9), y + 60) + 10;
   rule(y, ACCENT, 1.5);
@@ -152,7 +174,7 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
 
   // ---------- prepared for ----------
   font(8, "bold", MUTED);
-  pdf.text("PREPARED FOR", M, y);
+  pdf.text(pdfSafe(v?.forLabel ?? "PREPARED FOR"), M, y);
   y += 14;
   font(11, "bold");
   pdf.text(pdfSafe(doc.customer.name), M, y);
@@ -235,13 +257,14 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
   rule(y - 8, ACCENT, 1.25);
   y += 10;
   row("Total", "", fmt(doc.total), { bold: true, size: 14, color: ACCENT });
+  for (const a of v?.after ?? []) row(a.label, "", a.amount, a.strong ? { bold: true, size: 12, color: ACCENT } : { color: MUTED });
   y += 10;
 
   // ---------- terms and acceptance ----------
   // Kept together on one page with the signature lines when they fit on a page at all.
   font(9);
   const termLines = doc.terms.map((p) => wrap(p, right - M));
-  const closingH = (termLines.length ? 18 + termLines.reduce((h, ls) => h + ls.length * lineH(9) + 3, 0) : 0) + 38;
+  const closingH = (termLines.length ? 18 + termLines.reduce((h, ls) => h + ls.length * lineH(9) + 3, 0) : 0) + (v && !v.signature ? 0 : 38);
   if (closingH < bottom - M) ensure(closingH);
   if (doc.terms.length) {
     ensure(40);
@@ -260,6 +283,7 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
     y += 4;
   }
 
+  if (v && !v.signature) return finish(pdf, doc, v.footer, M, right, H, font);
   ensure(44);
   y += 22;
   const half = (right - M) / 2;
@@ -271,14 +295,25 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
   pdf.text("Customer signature", M, y + 12);
   pdf.text("Date", M + half + 20, y + 12);
 
-  // ---------- footer on every page ----------
+  finish(pdf, doc, doc.isDraft ? "Draft estimate" : `Estimate ${doc.number}`, M, right, H, font);
+}
+
+/** Footer on every page, and the file's title. */
+function finish(
+  pdf: JsPDF,
+  doc: EstimateDocument,
+  label: string,
+  M: number,
+  right: number,
+  H: number,
+  font: (size: number, style?: "normal" | "bold", color?: string) => void,
+): void {
   const pages = pdf.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     pdf.setPage(i);
     font(8, "normal", MUTED);
-    const left = pdfSafe(`${doc.company.name} · ${doc.isDraft ? "Draft estimate" : `Estimate ${doc.number}`}`);
-    pdf.text(left, M, H - M + 6);
+    pdf.text(pdfSafe(`${doc.company.name} · ${label}`), M, H - M + 6);
     pdf.text(`Page ${i} of ${pages}`, right, H - M + 6, { align: "right" });
   }
-  pdf.setProperties({ title: pdfSafe(`${doc.title} - Estimate ${doc.number || "draft"}`), author: pdfSafe(doc.company.name), creator: "Joebros app" });
+  pdf.setProperties({ title: pdfSafe(`${doc.title} - ${label}`), author: pdfSafe(doc.company.name), creator: "Joebros app" });
 }

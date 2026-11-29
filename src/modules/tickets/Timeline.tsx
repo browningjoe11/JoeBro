@@ -5,6 +5,10 @@ import { fromDateKey } from "../../core/calendar";
 import { formatWindow } from "../../core/route/plan";
 import { formatDate, formatDateTime, formatMoney } from "./format";
 
+const CENTS = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+/** "2027-05-03" printed as that day wherever the reader is. */
+const formatDay = (d: string) => formatDate(`${d.slice(0, 10)}T12:00:00`);
+
 const NOTICE_DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
 
 const FIELD_LABELS: Record<string, string> = {
@@ -175,6 +179,49 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
             {d.notes && <span className="timeline-quote">{d.notes}</span>}
           </>
         );
+      }
+      case "invoice": {
+        const d = e.data as { action?: string; number?: number; total?: number; amount?: number; balance?: number; due_on?: string; to?: string; reason?: string; method?: string };
+        const no = d.number ? ` ${d.number}` : "";
+        const money = (v: unknown) => (typeof v === "number" || (typeof v === "string" && v !== "") ? CENTS.format(Number(v)) : "");
+        switch (d.action) {
+          case "created":
+            return (
+              <>
+                made invoice{no}
+                {money(d.total) && ` for ${money(d.total)}`}
+                {d.due_on && <span className="timeline-quote">Due {formatDay(d.due_on)}</span>}
+              </>
+            );
+          case "voided":
+            return (
+              <>
+                voided invoice{no}
+                {d.reason && <span className="timeline-quote">{d.reason}</span>}
+              </>
+            );
+          case "due_changed":
+            return (
+              <>
+                moved the due date of invoice{no} to {d.to ? formatDay(d.to) : "a new date"}
+              </>
+            );
+          case "payment":
+            return (
+              <>
+                recorded a payment of {money(d.amount)} on invoice{no}
+                <span className="timeline-quote">{Number(d.balance) > 0 ? `Balance ${money(d.balance)}` : "Paid in full"}</span>
+              </>
+            );
+          case "payment_removed":
+            return (
+              <>
+                removed a payment of {money(d.amount)} from invoice{no}
+              </>
+            );
+          default:
+            return <>changed invoice{no}</>;
+        }
       }
       default:
         return e.kind;

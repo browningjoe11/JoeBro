@@ -22,6 +22,7 @@ import { SignEstimatePage } from "./modules/sales/SignEstimatePage";
 import { FirstRunSetup, GoogleCallbackPage, MailboxProvider, memoryMailbox, type MailboxBackend } from "./core/mailbox";
 import { memoryNotices, NoticeProvider, type NoticeBackend } from "./core/notice";
 import { buildScope, CompletionProvider, memoryCompletion, type CompletionBackend } from "./core/completion";
+import { InvoicesProvider, memoryInvoices, type InvoicesBackend } from "./core/invoice";
 import { MODULES, modulesFor } from "./modules/registry";
 
 interface AppProps {
@@ -63,6 +64,8 @@ interface AppProps {
   completion?: CompletionBackend;
   /** The signed-in person's own Gmail connection. Preview mode pretends Google isn't set up. */
   mailbox?: MailboxBackend;
+  /** Invoices (I1) and their payments. Preview mode keeps them in memory. */
+  invoices?: InvoicesBackend;
 }
 
 type Backends = {
@@ -82,10 +85,11 @@ type Backends = {
   notices?: NoticeBackend;
   completion?: CompletionBackend;
   mailbox?: MailboxBackend;
+  invoices?: InvoicesBackend;
 };
 
-export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, signing, completion, mailbox }: AppProps) {
-  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, completion, mailbox };
+export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, signing, completion, mailbox, invoices }: AppProps) {
+  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, completion, mailbox, invoices };
   const [previewSigning] = useState(() => memorySigning());
   const main = !auth ? (
     <PreviewApp initialRole={initialRole} backends={backends} />
@@ -177,6 +181,18 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
         },
         onReviewed: (d) => mem.logReviewed(d.ticketId, { decision: d.decision, notes: d.notes, report: d.reportId }, d.decidedBy),
       }).backend,
+      // Bills the newest estimate (its newest version, else the draft), as invoice_basis does; only Invoicing tickets.
+      invoices: memoryInvoices({
+        basis: async (ticketId) => {
+          const [est] = await estimates.list({ ticketId });
+          if (!est) return null;
+          const [ver] = await estimates.versions(est.id);
+          const src = ver ?? est;
+          return { estimateId: est.id, version: ver ? ver.version : null, title: src.title, notes: src.notes, lines: src.lines };
+        },
+        stageOf: async (ticketId) => (await tickets.list()).find((t) => t.id === ticketId)?.stage ?? null,
+        onLogged: (ticketId, data, actorId) => mem.logInvoice(ticketId, data, actorId),
+      }).backend,
       contacts,
       calendar: memoryCalendar().backend,
       priceBook: memoryPriceBook().backend,
@@ -220,7 +236,9 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
                             <UpsellsProvider backend={backends.upsells ?? fallback.upsells}>
                               <EmailProvider backend={backends.email ?? fallback.email}>
                                 <NoticeProvider backend={backends.notices ?? fallback.notices}>
-                                  <CompletionProvider backend={backends.completion ?? fallback.completion}>{children}</CompletionProvider>
+                                  <CompletionProvider backend={backends.completion ?? fallback.completion}>
+                                    <InvoicesProvider backend={backends.invoices ?? fallback.invoices}>{children}</InvoicesProvider>
+                                  </CompletionProvider>
                                 </NoticeProvider>
                               </EmailProvider>
                             </UpsellsProvider>

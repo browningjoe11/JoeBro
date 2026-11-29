@@ -419,5 +419,9 @@ export function memoryTickets(opts: { empty?: boolean; people?: Person[]; contac
     await backend.move(ticketId, data.decision === "approved" ? "invoicing" : "onsite");
     log({ ticketId, kind: "reviewed", fromStage: null, toStage: null, data, actorId: actor(actorId) });
   };
-  return { backend, logEmail, logUpsell, logCompleted, logReviewed };
+  const logInvoice = (ticketId: string, data: Record<string, unknown>, actorId: string | null) => {
+    find(ticketId);
+    log({ ticketId, kind: "invoice", fromStage: null, toStage: null, data, actorId: actor(actorId) });
+  };
+  return { backend, logEmail, logUpsell, logCompleted, logReviewed, logInvoice };
 }
