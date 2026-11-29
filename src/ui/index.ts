@@ -6,5 +6,6 @@ export { SelectField, TextAreaField, TextField } from "./Field";
 export { InfoTip } from "./InfoTip";
 export { Section } from "./Section";
 export { Sheet } from "./Sheet";
+export { SignaturePad } from "./SignaturePad";
 export { ThemePicker, useTheme, type ThemeChoice } from "./theme";
 export { usePersistentState } from "./usePersistentState";

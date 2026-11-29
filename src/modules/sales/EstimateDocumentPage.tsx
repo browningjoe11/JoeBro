@@ -18,6 +18,8 @@ import { STAGE_LABELS, useTickets, type Ticket } from "../../core/tickets";
 import { Button, SelectField } from "../../ui";
 import { EmailEstimateSheet } from "./EmailEstimateSheet";
 import { EstimateSheet } from "./EstimateSheet";
+import { ensureSigningLink, SigningPanel } from "./SigningPanel";
+import { signingUrl, useSigning } from "../../core/esign";
 import { formatDateTime, formatMoney } from "./format";
 
 /**
@@ -44,6 +46,9 @@ export function EstimateDocumentPage() {
   const [emailing, setEmailing] = useState(false);
   const [sentList, setSentList] = useState<SentEmail[]>([]);
   const [justSent, setJustSent] = useState<{ e: SentEmail; moved: boolean } | null>(null);
+  const signing = useSigning();
+  const [signLink, setSignLink] = useState<string | undefined>(undefined);
+  const [signRefresh, setSignRefresh] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -107,6 +112,19 @@ export function EstimateDocumentPage() {
     setEmailing(false);
     setJustSent({ e, moved });
     if (ticket) setTicket(await tickets.get(ticket.number));
+  }
+
+  /** Opens the email with this version's signing link filled in (made now if needed). */
+  async function startEmail() {
+    if (!estimate || !ticket || !doc || doc.version === null) return;
+    try {
+      const req = await ensureSigningLink(signing, { doc, estimateId: estimate.id, ticketId: ticket.id, customerEmail: ticket.email });
+      setSignLink(signingUrl(req.token));
+      setSignRefresh((n) => n + 1);
+    } catch {
+      setSignLink(undefined);
+    }
+    setEmailing(true);
   }
 
   function pick(next: { version?: string; detail?: DetailLevel }) {
@@ -182,7 +200,7 @@ export function EstimateDocumentPage() {
         </SelectField>
         <div className="estdoc-actions">
           {ticket && (
-            <Button variant="primary" disabled={doc.isDraft} onClick={() => setEmailing(true)} title={doc.isDraft ? "Pick a saved version to email it." : undefined}>
+            <Button variant="primary" disabled={doc.isDraft} onClick={() => void startEmail()} title={doc.isDraft ? "Pick a saved version to email it." : undefined}>
               Email customer
             </Button>
           )}
@@ -227,7 +245,20 @@ export function EstimateDocumentPage() {
         <EstimateSheet doc={doc} logoUrl={company.logoDataUrl} />
       </div>
       {ticket && !doc.isDraft && (
-        <EmailEstimateSheet open={emailing} onClose={() => setEmailing(false)} doc={doc} estimateId={estimate.id} ticket={ticket} onSent={(e, moved) => void afterSent(e, moved)} />
+        <div className="estdoc-noprint">
+          <SigningPanel doc={doc} estimateId={estimate.id} ticketId={ticket.id} customerEmail={ticket.email} refreshKey={signRefresh} />
+        </div>
+      )}
+      {ticket && !doc.isDraft && (
+        <EmailEstimateSheet
+          open={emailing}
+          onClose={() => setEmailing(false)}
+          doc={doc}
+          estimateId={estimate.id}
+          ticket={ticket}
+          signingLink={signLink}
+          onSent={(e, moved) => void afterSent(e, moved)}
+        />
       )}
     </ModulePage>
   );

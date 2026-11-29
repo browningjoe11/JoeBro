@@ -19,7 +19,7 @@ function emailFor(customer: string, site: string, title: string, notes: string, 
     company,
     detail: "summary",
   });
-  const values = mergeValues({ doc, ticket: { customer, site, scope: "" }, sender: { name: "Joe Browning" }, company });
+  const values = mergeValues({ doc, ticket: { customer, site, scope: "" }, sender: { name: "Joe Browning" }, company, signingLink: "https://joebro-8dc.pages.dev/sign/abc123" });
   return { subject: fillTemplate(DEFAULT_TEMPLATE.subject, values).text, body: fillTemplate(DEFAULT_TEMPLATE.body, values) };
 }
 
@@ -36,6 +36,7 @@ describe("estimate email wording", () => {
     expect(deck.body.text).toContain("December 28, 2026");
     expect(deck.body.text).toMatch(/Thank you,\nJoe$/);
     expect(deck.body.blank).toEqual([]);
+    expect(deck.body.text).toContain("review and sign the estimate online here: https://joebro-8dc.pages.dev/sign/abc123");
 
     expect(roof.body.text).toMatch(/^Hi Marcus,/);
     expect(roof.body.text).toContain("9 Pilottown Rd, Lewes");

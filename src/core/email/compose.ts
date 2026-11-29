@@ -30,10 +30,12 @@ export interface MergeSource {
   ticket: { customer: string; site: string; scope: string };
   sender: { name: string };
   company: Pick<CompanySettings, "name" | "phone">;
+  /** The customer's private signing link (S7), when one was made. */
+  signingLink?: string;
 }
 
 /** Every merge field's value for one customer and estimate. Blank when the app doesn't know it. */
-export function mergeValues({ doc, ticket, sender, company }: MergeSource): MergeValues {
+export function mergeValues({ doc, ticket, sender, company, signingLink }: MergeSource): MergeValues {
   const scope = doc.scope.length ? doc.scope.join("\n") : ticket.scope.trim() || doc.title;
   return {
     customer_first_name: firstNameOf(ticket.customer),
@@ -48,6 +50,7 @@ export function mergeValues({ doc, ticket, sender, company }: MergeSource): Merg
     sender_name: sender.name.trim(),
     company_name: company.name.trim(),
     company_phone: company.phone.trim(),
+    signing_link: signingLink?.trim() ?? "",
   };
 }
 

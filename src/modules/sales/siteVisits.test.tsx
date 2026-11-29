@@ -59,7 +59,8 @@ describe("Site visits", () => {
     expect((await tickets.backend.get(1004))!.stage).toBe("site_visit");
 
     const message = (await within(draft).findByRole("textbox", { name: /Message/ })) as HTMLTextAreaElement;
-    expect(message.value).toMatch(/^Hi Tom,/);
+    // The draft fills once the template loads; on a busy machine that can land after the box appears.
+    await waitFor(() => expect(message.value).toMatch(/^Hi Tom,/));
     expect(message.value).toContain("10:30 AM to 12:00 PM");
     expect(message.value).toContain("(302) 555-0100");
     expect(within(draft).getByText(/no email on file/)).toBeInTheDocument();

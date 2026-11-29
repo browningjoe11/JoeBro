@@ -16,6 +16,8 @@ import { EstimatesProvider, memoryEstimates, type EstimatesBackend } from "./cor
 import { memorySignatures, SignaturesProvider, type SignatureBackend } from "./core/signature";
 import { memoryPhotos, PhotosProvider, type PhotosBackend } from "./core/photos";
 import { EmailProvider, memoryEmail, type EmailBackend } from "./core/email";
+import { memorySigning, SigningProvider, type SigningBackend } from "./core/esign";
+import { SignEstimatePage } from "./modules/sales/SignEstimatePage";
 import { memoryNotices, NoticeProvider, type NoticeBackend } from "./core/notice";
 import { MODULES, modulesFor } from "./modules/registry";
 
@@ -48,6 +50,8 @@ interface AppProps {
   photos?: PhotosBackend;
   /** Email templates, the estimate email log and the send service. Preview mode keeps them in memory and doesn't send. */
   email?: EmailBackend;
+  /** Signing links and signed estimates; also serves the customer's /sign/:token page, which needs no login. Preview mode keeps them in memory. */
+  signing?: SigningBackend;
   /** Day notices (O5): the log and the send service. Preview mode keeps them in memory and doesn't send. */
   notices?: NoticeBackend;
 }
@@ -68,13 +72,24 @@ type Backends = {
   notices?: NoticeBackend;
 };
 
-export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email, notices }: AppProps) {
+export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email, notices, signing }: AppProps) {
   const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email, notices };
-  if (!auth) return <PreviewApp initialRole={initialRole} backends={backends} />;
-  return (
+  const [previewSigning] = useState(() => memorySigning());
+  const main = !auth ? (
+    <PreviewApp initialRole={initialRole} backends={backends} />
+  ) : (
     <AuthProvider client={auth}>
       <SignedInApp backends={backends} />
     </AuthProvider>
+  );
+  return (
+    <SigningProvider backend={signing ?? previewSigning}>
+      <Routes>
+        {/* The customer's signing page: no login, the private link is the key. */}
+        <Route path="/sign/:token" element={<SignEstimatePage />} />
+        <Route path="/*" element={main} />
+      </Routes>
+    </SigningProvider>
   );
 }
 

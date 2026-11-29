@@ -5,7 +5,7 @@ import { Icon } from "../../core/Icon";
 import { ModulePage } from "../../core/ModulePage";
 import type { ModuleDefinition } from "../../core/modules";
 import { describePrice, PriceItemPicker, type PriceItem } from "../../core/pricebook";
-import { Badge, Button, CheckChips, DataTable, InfoTip, Section, SelectField, Sheet, TextAreaField, TextField, type Column, type Tone } from "../../ui";
+import { Badge, Button, CheckChips, DataTable, InfoTip, Section, SelectField, Sheet, SignaturePad, TextAreaField, TextField, type Column, type Tone } from "../../ui";
 
 const SWATCHES = [
   ["--brand", "Brand teal", "Main actions, active menu item"],
@@ -171,6 +171,10 @@ function StyleGuidePage() {
             </Badge>
           ))}
         </div>
+      </Section>
+
+      <Section title="Signature pad" storageKey="styleguide.signature" info="Customers sign estimates with it (S7); onsite approvals reuse it.">
+        <SignaturePad onChange={() => {}} height={140} />
       </Section>
 
       <Section

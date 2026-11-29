@@ -41,6 +41,8 @@ interface Props {
   onSent: (e: SentEmail, moved: boolean) => void;
   /** Makes the PDF to attach. Tests pass a stub; the app builds the real PDF. */
   makePdf?: (doc: EstimateDocument) => Promise<PdfAttachment>;
+  /** The customer's private signing link for this version (S7), filled into {{signing_link}}. */
+  signingLink?: string;
 }
 
 const BLANK_LABEL = Object.fromEntries(MERGE_FIELDS.map((f) => [f.key, f.label])) as Record<string, string>;
@@ -52,7 +54,7 @@ const BLANK_LABEL = Object.fromEntries(MERGE_FIELDS.map((f) => [f.key, f.label])
  * to Estimate sent. Until the email service is set up, it offers the person's own
  * email app and a "Mark as sent" button instead.
  */
-export function EmailEstimateSheet({ open, onClose, doc, estimateId, ticket, onSent, makePdf }: Props) {
+export function EmailEstimateSheet({ open, onClose, doc, estimateId, ticket, onSent, makePdf, signingLink }: Props) {
   const email = useEmail();
   const signatures = useSignatures();
   const tickets = useTickets();
@@ -96,8 +98,8 @@ export function EmailEstimateSheet({ open, onClose, doc, estimateId, ticket, onS
 
   const senderName = signature?.fullName.trim() || user.name;
   const values = useMemo(
-    () => mergeValues({ doc, ticket: { customer: ticket.customer, site: ticket.site, scope: ticket.scope }, sender: { name: senderName }, company }),
-    [doc, ticket, senderName, company],
+    () => mergeValues({ doc, ticket: { customer: ticket.customer, site: ticket.site, scope: ticket.scope }, sender: { name: senderName }, company, signingLink }),
+    [doc, ticket, senderName, company, signingLink],
   );
 
   // Fill the draft from the job's template once everything is loaded (and again if another template is picked).

@@ -216,3 +216,10 @@ button.tg-daylink:hover { background: var(--surface-3); }
 .check-chip input:checked + span::before { content: "✓"; margin-right: var(--sp-1); color: var(--brand); }
 .check-chip input:focus-visible + span { outline: 3px solid var(--brand-soft); outline-offset: 2px; }
 .check-chips:disabled .check-chip { cursor: not-allowed; opacity: 0.7; }
+
+/* ---------- Signature pad (S7) ---------- */
+.sigpad { display: grid; gap: var(--sp-2); }
+.sigpad-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.sigpad-box { position: relative; border: 1px dashed var(--paper-line); border-radius: var(--radius); background: var(--paper); }
+.sigpad-canvas { display: block; width: 100%; touch-action: none; cursor: crosshair; color: var(--paper-ink); }
+.sigpad-line { position: absolute; left: var(--sp-4); right: var(--sp-4); bottom: 28%; border-bottom: 1px solid var(--paper-line); color: var(--paper-muted); font-size: var(--text-sm); line-height: 1; pointer-events: none; padding-bottom: 2px; }
