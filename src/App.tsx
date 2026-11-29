@@ -15,6 +15,7 @@ import { ImportProvider, memoryImport, type ImportBackend } from "./core/import"
 import { EstimatesProvider, memoryEstimates, type EstimatesBackend } from "./core/estimate";
 import { memorySignatures, SignaturesProvider, type SignatureBackend } from "./core/signature";
 import { memoryPhotos, PhotosProvider, type PhotosBackend } from "./core/photos";
+import { memoryUpsells, UpsellsProvider, type UpsellsBackend } from "./core/upsells";
 import { EmailProvider, memoryEmail, type EmailBackend } from "./core/email";
 import { memorySigning, SigningProvider, type SigningBackend } from "./core/esign";
 import { SignEstimatePage } from "./modules/sales/SignEstimatePage";
@@ -48,6 +49,8 @@ interface AppProps {
   signatures?: SignatureBackend;
   /** Where before and after photos live. Preview mode keeps them in memory. */
   photos?: PhotosBackend;
+  /** Onsite upsells and the customer's approvals. Preview mode keeps them in memory. */
+  upsells?: UpsellsBackend;
   /** Email templates, the estimate email log and the send service. Preview mode keeps them in memory and doesn't send. */
   email?: EmailBackend;
   /** Signing links and signed estimates; also serves the customer's /sign/:token page, which needs no login. Preview mode keeps them in memory. */
@@ -68,12 +71,13 @@ type Backends = {
   estimates?: EstimatesBackend;
   signatures?: SignatureBackend;
   photos?: PhotosBackend;
+  upsells?: UpsellsBackend;
   email?: EmailBackend;
   notices?: NoticeBackend;
 };
 
-export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email, notices, signing }: AppProps) {
-  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email, notices };
+export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, signing }: AppProps) {
+  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices };
   const [previewSigning] = useState(() => memorySigning());
   const main = !auth ? (
     <PreviewApp initialRole={initialRole} backends={backends} />
@@ -149,6 +153,10 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
       geo: memoryGeo().backend,
       signatures: memorySignatures().backend,
       photos: memoryPhotos().backend,
+      // Approving adds the total to the ticket and its timeline, as approve_upsells does.
+      upsells: memoryUpsells({
+        onApproved: (a) => mem.logUpsell(a.ticketId, a.total, { signer: a.signerName, items: a.items, approval: a.id }, a.takenBy),
+      }).backend,
       // Logged emails show on the ticket's timeline, as the database trigger does.
       email: memoryEmail({
         onLogged: (e) => {
@@ -178,9 +186,11 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
                       <EstimatesProvider backend={backends.estimates ?? fallback.estimates}>
                         <SignaturesProvider backend={backends.signatures ?? fallback.signatures}>
                           <PhotosProvider backend={backends.photos ?? fallback.photos}>
-                            <EmailProvider backend={backends.email ?? fallback.email}>
-                              <NoticeProvider backend={backends.notices ?? fallback.notices}>{children}</NoticeProvider>
-                            </EmailProvider>
+                            <UpsellsProvider backend={backends.upsells ?? fallback.upsells}>
+                              <EmailProvider backend={backends.email ?? fallback.email}>
+                                <NoticeProvider backend={backends.notices ?? fallback.notices}>{children}</NoticeProvider>
+                              </EmailProvider>
+                            </UpsellsProvider>
                           </PhotosProvider>
                         </SignaturesProvider>
                       </EstimatesProvider>

@@ -401,5 +401,11 @@ export function memoryTickets(opts: { empty?: boolean; people?: Person[]; contac
   /** What the estimate_emails trigger does in the database: puts a sent email on the ticket's timeline. */
   const logEmail = (ticketId: string, data: Record<string, unknown>, actorId: string | null) =>
     log({ ticketId, kind: "email", fromStage: null, toStage: null, data, actorId: actor(actorId) });
-  return { backend, logEmail };
+  /** What approve_upsells does in the database: adds the approved total to the ticket's value and logs it. */
+  const logUpsell = async (ticketId: string, total: number, data: Record<string, unknown>, actorId: string | null) => {
+    const t = find(ticketId);
+    await backend.update(ticketId, { estimatedValue: Math.round(((t.estimatedValue ?? 0) + total) * 100) / 100 });
+    log({ ticketId, kind: "upsell", fromStage: null, toStage: null, data: { ...data, total }, actorId: actor(actorId) });
+  };
+  return { backend, logEmail, logUpsell };
 }

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { CONTACT_EDITOR_ROLES, mergeTimeline, useContacts, type Contact, type ContactChange } from "../../core/contacts";
 import { ModulePage } from "../../core/ModulePage";
 import { TicketPhotosSection } from "../onsite/TicketPhotos";
+import { TicketUpsellsSection } from "../onsite/Upsells";
 import { TicketEstimates } from "../sales/TicketEstimates";
 import { TicketSiteVisits } from "../sales/SiteVisits";
 import { VISIT_BOOKER_ROLES } from "../../core/visits";
@@ -193,6 +194,8 @@ export function TicketDetail() {
       <TicketEstimates ticketId={t.id} ticketNumber={t.number} />
 
       <TicketPhotosSection ticketId={t.id} />
+
+      <TicketUpsellsSection ticketId={t.id} stage={t.stage} customer={t.customer} trade={t.trade} onApproved={() => void load()} />
 
       <Section
         title="Customer and site"

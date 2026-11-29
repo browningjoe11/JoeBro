@@ -144,6 +144,16 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
           </>
         );
       }
+      case "upsell": {
+        const d = e.data as { signer?: string; total?: number; items?: { name?: string }[] };
+        const names = (d.items ?? []).map((i) => i.name).filter(Boolean);
+        return (
+          <>
+            added work onsite{typeof d.total === "number" ? ` (${formatMoney(Number(d.total))})` : ""}, approved and signed by <strong>{String(d.signer ?? "the customer")}</strong>
+            {names.length > 0 && <span className="timeline-quote">{names.join(", ")}</span>}
+          </>
+        );
+      }
       default:
         return e.kind;
     }

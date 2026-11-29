@@ -1,0 +1,47 @@
+/* ---------- Onsite upsells (M2): big buttons for phones, a clear list and total for the customer ---------- */
+.upsells { display: grid; gap: var(--sp-3); }
+.upsells-group { display: grid; gap: var(--sp-2); }
+.upsells-head {
+  margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-sm); font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted);
+}
+.upsells-sum { margin-left: auto; color: var(--ink); font-size: var(--text-md); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+.upsells-list { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.upsells-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3); min-height: 48px;
+}
+.upsells-row + .upsells-row { border-top: 1px solid var(--line); }
+.upsells-row--declined { color: var(--muted); }
+.upsells-row--declined .upsells-name, .upsells-row--declined .upsells-amount { text-decoration: line-through; }
+.upsells-what { display: grid; gap: 2px; min-width: 0; }
+.upsells-name { font-weight: 600; overflow-wrap: anywhere; }
+.upsells-note { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.upsells-qty { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.upsells-amount { font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.upsells-rowacts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.upsells-stepper { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.upsells-stepper .btn { min-width: 40px; }
+.upsells-none { margin: 0; color: var(--muted); }
+.upsells-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); }
+.upsells-actions .btn { min-height: 56px; }
+.upsells-total { margin: 0; }
+
+.upsells-approval { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--good); border-radius: var(--radius); background: var(--good-soft); }
+.upsells-approval-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.upsells-sig { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2) var(--sp-3); }
+.upsells-sig img { height: 64px; max-width: 100%; padding: var(--sp-1); border: 1px solid var(--paper-line); border-radius: var(--radius-sm); background: var(--paper); }
+.upsells-fp { color: var(--muted); font-size: var(--text-xs); font-family: var(--f-mono); overflow-wrap: anywhere; }
+
+.upsells-form { display: grid; gap: var(--sp-3); }
+.upsells-pickedprice { margin: 0; font-size: var(--text-lg); font-weight: 700; }
+.upsells-handoff { margin: 0; font-size: var(--text-lg); }
+.upsells-grand { margin: 0; font-size: var(--text-xl); text-align: right; }
+.upsells-customer .upsells-row { min-height: 56px; }
+
+@media (max-width: 600px) {
+  .upsells-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .upsells-row .upsells-qty, .upsells-row .upsells-stepper { grid-row: 2; grid-column: 1; justify-self: start; }
+  .upsells-row .upsells-amount { grid-row: 1 / span 2; grid-column: 2; }
+  .upsells-rowacts { grid-row: 3; }
+}

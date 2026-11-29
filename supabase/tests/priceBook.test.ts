@@ -64,11 +64,10 @@ describe("price book", () => {
     expect(rows.map((r) => r.kind)).toEqual(["labor", "material", "adder", "multiplier"].sort());
   });
 
-  it("lets estimating roles read it and hides it from technicians", async () => {
-    for (const who of ["admin", "sales", "operations", "reviewer"] as const) {
+  it("lets estimating roles and technicians read it (techs add upsells onsite, M2)", async () => {
+    for (const who of ["admin", "sales", "operations", "reviewer", "technician"] as const) {
       expect(await as(who, (tx) => count(tx, "select count(*)::int n from price_items")), who).toBeGreaterThan(0);
     }
-    expect(await as("technician", (tx) => count(tx, "select count(*)::int n from price_items"))).toBe(0);
   });
 
   it("only lets admins add, edit and retire items", async () => {

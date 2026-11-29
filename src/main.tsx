@@ -15,6 +15,7 @@ import { orsDriveTimes } from "./core/route";
 import { supabaseEstimates } from "./core/estimate";
 import { supabaseSignatures } from "./core/signature";
 import { supabasePhotos } from "./core/photos";
+import { supabaseUpsells } from "./core/upsells";
 import { supabaseEmail } from "./core/email";
 import { supabaseSigning } from "./core/esign";
 import { supabaseNotices } from "./core/notice";
@@ -36,6 +37,7 @@ const geo = supabase ? supabaseGeo(supabase, nominatimLocator(), orsDriveTimes(i
 const estimates = supabase ? supabaseEstimates(supabase) : undefined;
 const signatures = supabase ? supabaseSignatures(supabase) : undefined;
 const photos = supabase ? supabasePhotos(supabase) : undefined;
+const upsells = supabase ? supabaseUpsells(supabase) : undefined;
 const email = supabase ? supabaseEmail(supabase) : undefined;
 const signing = supabase ? supabaseSigning(supabase) : undefined;
 const notices = supabase ? supabaseNotices(supabase) : undefined;
@@ -43,7 +45,7 @@ const notices = supabase ? supabaseNotices(supabase) : undefined;
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
-      <App auth={auth} settings={settings} tickets={tickets} contacts={contacts} calendar={calendar} priceBook={priceBook} crmImport={crmImport} crews={crews} geo={geo} estimates={estimates} signatures={signatures} photos={photos} email={email} notices={notices} signing={signing} />
+      <App auth={auth} settings={settings} tickets={tickets} contacts={contacts} calendar={calendar} priceBook={priceBook} crmImport={crmImport} crews={crews} geo={geo} estimates={estimates} signatures={signatures} photos={photos} upsells={upsells} email={email} notices={notices} signing={signing} />
     </BrowserRouter>
   </StrictMode>,
 );
