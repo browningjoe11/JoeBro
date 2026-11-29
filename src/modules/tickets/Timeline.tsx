@@ -213,6 +213,19 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
                 <span className="timeline-quote">{Number(d.balance) > 0 ? `Balance ${money(d.balance)}` : "Paid in full"}</span>
               </>
             );
+          case "emailed": {
+            const m = d as { amount_due?: number; due_on?: string; to?: string; subject?: string; method?: string };
+            return (
+              <>
+                {m.method === "manual" ? `marked invoice${no} as sent from their own email` : `emailed invoice${no}`} to <strong>{String(m.to ?? "the customer")}</strong>
+                <span className="timeline-quote">
+                  {money(m.amount_due) ? `${money(m.amount_due)} due` : "Amount due"}
+                  {m.due_on ? ` by ${formatDay(m.due_on)}` : ""}
+                  {m.subject ? ` · ${m.subject}` : ""}
+                </span>
+              </>
+            );
+          }
           case "payment_removed":
             return (
               <>

@@ -56,6 +56,9 @@ jobs:
       - name: Deploy send-day-notices
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy send-day-notices --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
+      - name: Deploy send-invoice-email
+        if: steps.secrets.outputs.ready == 'true'
+        run: supabase functions deploy send-invoice-email --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
       - name: Deploy google-mail
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy google-mail --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes

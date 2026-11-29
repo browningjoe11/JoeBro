@@ -1,12 +1,13 @@
 /** Email templates and estimate emails (S6). */
 
 /** What an email template is for. Each kind has its own main template and merge fields. */
-export type TemplateKind = "estimate" | "site_visit" | "day_notice";
+export type TemplateKind = "estimate" | "site_visit" | "day_notice" | "invoice";
 
 export const TEMPLATE_KIND_LABELS: Record<TemplateKind, string> = {
   estimate: "Estimate",
   site_visit: "Site visit confirmation",
   day_notice: "Day notice",
+  invoice: "Invoice",
 };
 
 /** One editable email template (table email_templates). */
@@ -80,14 +81,33 @@ export const DAY_NOTICE_FIELDS = [
   { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
 ] as const;
 
+/** The fields an invoice email (I2) template can use, in the order they're listed. */
+export const INVOICE_MERGE_FIELDS = [
+  { key: "customer_first_name", label: "Customer's first name", sample: "Dana" },
+  { key: "customer_name", label: "Customer's full name", sample: "Dana Whitfield" },
+  { key: "property", label: "Job site address", sample: "118 Fox Hall Dr, Dover" },
+  { key: "job_title", label: "Job name (the invoice title)", sample: "Deck rebuild" },
+  { key: "work_done", label: "Work done (from the invoice)", sample: "Tore out the old deck boards and rebuilt the 12×16 deck with composite boards on new joists." },
+  { key: "invoice_number", label: "Invoice number", sample: "1001" },
+  { key: "invoice_total", label: "Invoice total", sample: "$12,705.00" },
+  { key: "amount_due", label: "Amount due (total less payments so far)", sample: "$12,705.00" },
+  { key: "due_date", label: "Due date", sample: "December 13, 2026" },
+  { key: "sender_first_name", label: "Your first name", sample: "Joe" },
+  { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
+  { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
+  { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
+] as const;
+
 export function mergeFieldsFor(kind: TemplateKind): readonly MergeField[] {
-  return kind === "site_visit" ? VISIT_MERGE_FIELDS : kind === "day_notice" ? DAY_NOTICE_FIELDS : MERGE_FIELDS;
+  return kind === "site_visit" ? VISIT_MERGE_FIELDS : kind === "day_notice" ? DAY_NOTICE_FIELDS : kind === "invoice" ? INVOICE_MERGE_FIELDS : MERGE_FIELDS;
 }
 
 export type MergeKey = (typeof MERGE_FIELDS)[number]["key"];
 export type MergeValues = Record<MergeKey, string>;
 export type VisitMergeKey = (typeof VISIT_MERGE_FIELDS)[number]["key"];
 export type VisitMergeValues = Record<VisitMergeKey, string>;
+export type InvoiceMergeKey = (typeof INVOICE_MERGE_FIELDS)[number]["key"];
+export type InvoiceMergeValues = Record<InvoiceMergeKey, string>;
 
 /** A filled-in email, ready to review and send. */
 export interface EstimateEmail {
@@ -183,6 +203,42 @@ export interface SentVisitEmail {
   sentAt: string;
 }
 
+/** An invoice email, ready to send (I2). The server reads the number, amount due and due date from the invoice. */
+export interface SendInvoiceRequest {
+  invoiceId: string;
+  ticketId: string;
+  invoiceNumber: number;
+  /** Balance when it went out (the server works it out again from the payments). */
+  amountDue: number;
+  /** YYYY-MM-DD */
+  dueOn: string;
+  to: string;
+  copyMe: boolean;
+  subject: string;
+  body: string;
+  html: string;
+  text: string;
+  replyTo: string | null;
+  fromName: string;
+  senderEmail: string | null;
+  pdf: { filename: string; base64: string } | null;
+}
+
+/** One line of the invoice email log (table invoice_emails). */
+export interface SentInvoiceEmail {
+  id: string;
+  invoiceId: string;
+  ticketId: string;
+  invoiceNumber: number;
+  amountDue: number;
+  dueOn: string;
+  to: string;
+  subject: string;
+  method: "sent" | "manual";
+  sentBy: string | null;
+  sentAt: string;
+}
+
 /** Where templates and the email log live, and how emails go out. */
 export interface EmailBackend {
   templates(): Promise<EmailTemplate[]>;
@@ -201,6 +257,12 @@ export interface EmailBackend {
   logVisitManual(req: Pick<SendVisitRequest, "ticketId" | "eventId" | "visitStart" | "to" | "subject" | "body">, actorId: string | null): Promise<SentVisitEmail>;
   /** Site visit confirmations on a ticket, newest first. */
   visitEmails(ticketId: string): Promise<SentVisitEmail[]>;
+  /** Sends an invoice with its PDF and logs it (I2). Throws EmailNotReadyError when the service isn't set up. */
+  sendInvoice(req: SendInvoiceRequest, actorId: string | null): Promise<SentInvoiceEmail>;
+  /** Logs an invoice email the person sent from their own email app. */
+  logInvoiceManual(req: Pick<SendInvoiceRequest, "invoiceId" | "ticketId" | "invoiceNumber" | "amountDue" | "dueOn" | "to" | "subject" | "body">, actorId: string | null): Promise<SentInvoiceEmail>;
+  /** Emails of one invoice, newest first. */
+  invoiceEmails(invoiceId: string): Promise<SentInvoiceEmail[]>;
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -237,4 +299,15 @@ export const DEFAULT_VISIT_BODY = [
   "{{visitor_name}} will come by to look over the work, take measurements and answer your questions. It usually takes under an hour. After the visit we'll put together your estimate.",
   "If that time no longer works, just reply to this email or call us at {{company_phone}} and we'll find another one.",
   "Thank you,\n{{sender_first_name}}",
+].join("\n\n");
+
+/** Same wording as the invoice row in migration 20261129234500. */
+export const DEFAULT_INVOICE_SUBJECT = "Invoice {{invoice_number}} from {{company_name}}: {{job_title}}";
+export const DEFAULT_INVOICE_BODY = [
+  "Hi {{customer_first_name}},",
+  "Thank you for choosing {{company_name}} for your {{job_title}} at {{property}}. We enjoyed working with you, and we hope you love how it turned out.",
+  "Here is a quick recap of the work we did:\n{{work_done}}",
+  "Your invoice {{invoice_number}} is attached as a PDF. The amount due is {{amount_due}}, due by {{due_date}}.",
+  "If you have any questions about the invoice or the work, just reply to this email or call us at {{company_phone}}.",
+  "Thanks again for your business,\n{{sender_first_name}}",
 ].join("\n\n");

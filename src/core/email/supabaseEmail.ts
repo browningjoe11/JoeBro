@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail, type SentVisitEmail, type TemplateKind } from "./types";
+import { checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail, type SentInvoiceEmail, type SentVisitEmail, type TemplateKind } from "./types";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const FUNCTION = "send-estimate-email";
 const VISIT_FUNCTION = "send-visit-email";
+const INVOICE_FUNCTION = "send-invoice-email";
+const INVOICE_COLUMNS = "id, invoice_id, ticket_id, invoice_number, amount_due, due_on, to_email, subject, method, sent_by, sent_at";
 const VISIT_COLUMNS = "id, ticket_id, event_id, visit_start, to_email, subject, method, sent_by, sent_at";
 const TEMPLATE_COLUMNS = "id, kind, name, trade, subject, body, is_default, active";
 const SENT_COLUMNS = "id, ticket_id, estimate_id, version, to_email, subject, total, method, sent_by, sent_at";
@@ -45,13 +47,30 @@ const toVisit = (r: Row): SentVisitEmail => ({
   sentAt: s(r.sent_at),
 });
 
+const toInvoiceMail = (r: Row): SentInvoiceEmail => ({
+  id: s(r.id),
+  invoiceId: s(r.invoice_id),
+  ticketId: s(r.ticket_id),
+  invoiceNumber: Number(r.invoice_number),
+  amountDue: Number(r.amount_due),
+  dueOn: s(r.due_on),
+  to: s(r.to_email),
+  subject: s(r.subject),
+  method: r.method === "manual" ? "manual" : "sent",
+  sentBy: (r.sent_by as string | null) ?? null,
+  sentAt: s(r.sent_at),
+});
+
+/** The edge function that sends (and answers the status of) each kind of email. */
+const functionFor = (kind?: TemplateKind) => (kind === "site_visit" ? VISIT_FUNCTION : kind === "invoice" ? INVOICE_FUNCTION : FUNCTION);
+
 function fail(error: { message: string } | null): void {
   if (!error) return;
   const m = error.message;
   if (/email_templates_one_per_trade/.test(m)) throw new Error("There's already a template for that trade.");
   if (/email_templates_default_live/.test(m)) throw new Error("The main template is for any job and can't be switched off.");
   if (/visit_emails_event_matches/.test(m)) throw new Error("That visit isn't on this ticket any more.");
-  if (/(estimate|visit)_emails_to_shape/.test(m)) throw new Error("That doesn't look like an email address.");
+  if (/(estimate|visit|invoice)_emails_to_shape/.test(m)) throw new Error("That doesn't look like an email address.");
   if (/row-level security|permission denied/i.test(m)) throw new Error("Your role can't do that.");
   throw new Error(m);
 }
@@ -104,7 +123,7 @@ export function supabaseEmail(sb: SupabaseClient): EmailBackend {
     },
     async status(kind) {
       try {
-        const { data, error } = await sb.functions.invoke(kind === "site_visit" ? VISIT_FUNCTION : FUNCTION, { method: "GET" });
+        const { data, error } = await sb.functions.invoke(functionFor(kind), { method: "GET" });
         if (error) throw error;
         return { ready: !!data?.ready, reason: data?.reason, via: data?.via, from: data?.from };
       } catch (e) {
@@ -206,6 +225,51 @@ export function supabaseEmail(sb: SupabaseClient): EmailBackend {
       const { data, error } = await sb.from("visit_emails").select(VISIT_COLUMNS).eq("ticket_id", ticketId).order("sent_at", { ascending: false });
       fail(error);
       return (data ?? []).map((r) => toVisit(r as Row));
+    },
+    async sendInvoice(req) {
+      const { data, error } = await sb.functions.invoke(INVOICE_FUNCTION, {
+        body: {
+          invoiceId: req.invoiceId,
+          to: req.to,
+          subject: req.subject,
+          body: req.body,
+          html: req.html,
+          text: req.text,
+          replyTo: req.replyTo,
+          fromName: req.fromName,
+          bcc: req.copyMe ? req.senderEmail : null,
+          pdf: req.pdf,
+        },
+      });
+      if (error) throw await functionError(error);
+      if (data?.error) throw new Error(data.error);
+      if (data?.warning) throw new Error(data.warning);
+      return toInvoiceMail(data.row as Row);
+    },
+    async logInvoiceManual(req, actorId) {
+      const { data, error } = await sb
+        .from("invoice_emails")
+        .insert({
+          invoice_id: req.invoiceId,
+          ticket_id: req.ticketId,
+          invoice_number: req.invoiceNumber,
+          amount_due: req.amountDue,
+          due_on: req.dueOn,
+          to_email: req.to.trim(),
+          subject: req.subject,
+          body: req.body,
+          method: "manual",
+          sent_by: actorId,
+        })
+        .select(INVOICE_COLUMNS)
+        .single();
+      fail(error);
+      return toInvoiceMail(data as Row);
+    },
+    async invoiceEmails(invoiceId) {
+      const { data, error } = await sb.from("invoice_emails").select(INVOICE_COLUMNS).eq("invoice_id", invoiceId).order("sent_at", { ascending: false });
+      fail(error);
+      return (data ?? []).map((r) => toInvoiceMail(r as Row));
     },
   };
 }
