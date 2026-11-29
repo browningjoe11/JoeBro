@@ -1,11 +1,23 @@
 import { useEffect, useState } from "react";
-import { fillTemplate, MERGE_FIELDS, paragraphsOf, SAMPLE_VALUES, useEmail, type EmailTemplate, type TemplateInput } from "../../core/email";
+import {
+  fillTemplate,
+  mergeFieldsFor,
+  paragraphsOf,
+  samplesFor,
+  TEMPLATE_KIND_LABELS,
+  useEmail,
+  type EmailTemplate,
+  type TemplateInput,
+  type TemplateKind,
+} from "../../core/email";
 import { useSettings } from "../../core/settings";
 import { Badge, Button, Section, SelectField, Sheet, TextAreaField, TextField } from "../../ui";
 
 const blankTemplate = (): TemplateInput => ({ kind: "estimate", name: "", trade: null, subject: "", body: "", isDefault: false, active: true });
 
-/** Settings > Email templates: the wording of estimate emails, with fields filled in per customer. */
+const KINDS = Object.keys(TEMPLATE_KIND_LABELS) as TemplateKind[];
+
+/** Settings > Email templates: the wording of estimate emails and site visit confirmations, with fields filled in per customer. */
 export function EmailTemplatesSection() {
   const email = useEmail();
   const [list, setList] = useState<EmailTemplate[] | null>(null);
@@ -33,7 +45,7 @@ export function EmailTemplatesSection() {
       title="Email templates"
       storageKey="settings.emailTemplates"
       summary={list ? `${list.filter((t) => t.active).length}` : undefined}
-      info="The wording of the email that goes out with an estimate. Fields in {{double braces}} are filled in for each customer. A template for a trade is used for that trade's jobs; the main one for everything else."
+      info="The wording of the emails customers get: estimates and site visit confirmations. Fields in {{double braces}} are filled in for each customer. A template for a trade is used for that trade's jobs; the main one for everything else."
       actions={
         <Button size="sm" onClick={() => newFrom(list?.find((t) => t.isDefault))}>
           Add template
@@ -49,11 +61,12 @@ export function EmailTemplatesSection() {
         <p className="settings-help">Loading…</p>
       ) : (
         <ul className="tpl-list">
-          {list.map((t) => (
+          {[...list].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind)).map((t) => (
             <li key={t.id} className={t.active ? "" : "tpl-retired"}>
               <div>
                 <strong>{t.name}</strong>
                 <span className="tpl-meta">
+                  <Badge tone={t.kind === "site_visit" ? "brand" : "neutral"}>{TEMPLATE_KIND_LABELS[t.kind]}</Badge>
                   {t.isDefault ? <Badge tone="info">Main</Badge> : t.trade ? <Badge>{t.trade}</Badge> : <Badge>Any job</Badge>}
                   {!t.active && <Badge>Switched off</Badge>}
                 </span>
@@ -69,6 +82,7 @@ export function EmailTemplatesSection() {
       {editing && (
         <TemplateSheet
           value={editing}
+          mains={list ?? []}
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
@@ -80,15 +94,22 @@ export function EmailTemplatesSection() {
   );
 }
 
-function TemplateSheet({ value, onClose, onSaved }: { value: TemplateInput; onClose: () => void; onSaved: () => Promise<void> }) {
+function TemplateSheet({ value, mains, onClose, onSaved }: { value: TemplateInput; mains: EmailTemplate[]; onClose: () => void; onSaved: () => Promise<void> }) {
   const email = useEmail();
   const { choices } = useSettings();
   const [t, setT] = useState<TemplateInput>(value);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<TemplateInput>) => setT((x) => ({ ...x, ...patch }));
-  const subject = fillTemplate(t.subject, SAMPLE_VALUES);
-  const body = fillTemplate(t.body, SAMPLE_VALUES);
+  const fields = mergeFieldsFor(t.kind);
+  const samples = samplesFor(fields);
+  const subject = fillTemplate(t.subject, samples, fields);
+  const body = fillTemplate(t.body, samples, fields);
+  /** A new template starts from the main wording of the kind picked. */
+  function setKind(kind: TemplateKind) {
+    const main = mains.find((m) => m.kind === kind && m.isDefault);
+    set({ kind, subject: main?.subject ?? "", body: main?.body ?? "" });
+  }
   const unknown = [...new Set([...subject.unknown, ...body.unknown])];
   const trades = choices("trade");
 
@@ -122,6 +143,19 @@ function TemplateSheet({ value, onClose, onSaved }: { value: TemplateInput; onCl
       <div className="email-compose">
         <TextField label="Name" value={t.name} onChange={(e) => set({ name: e.target.value })} placeholder="Roofing estimate" />
         <SelectField
+          label="Email for"
+          value={t.kind}
+          disabled={!!value.id}
+          onChange={(e) => setKind(e.target.value as TemplateKind)}
+          info="Estimate emails go out with an estimate PDF. Site visit confirmations go out when a visit is booked."
+        >
+          {KINDS.map((k) => (
+            <option key={k} value={k}>
+              {TEMPLATE_KIND_LABELS[k]}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
           label="Use for"
           value={t.isDefault ? "" : (t.trade ?? "")}
           disabled={t.isDefault}
@@ -145,7 +179,7 @@ function TemplateSheet({ value, onClose, onSaved }: { value: TemplateInput; onCl
         <details className="tpl-fields">
           <summary>Fields you can use</summary>
           <dl>
-            {MERGE_FIELDS.map((f) => (
+            {fields.map((f) => (
               <div key={f.key}>
                 <dt>
                   <code>{`{{${f.key}}}`}</code>
