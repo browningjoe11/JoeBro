@@ -50,3 +50,5 @@
   .stop { padding: var(--sp-3); }
   .stop-actions { grid-template-columns: 1fr 1fr; }
 }
+.stop-sentback { border-left: 4px solid var(--warn); padding-left: var(--sp-3); background: var(--warn-soft); }
+.stop-sentback p { margin: var(--sp-1) 0 0; white-space: pre-wrap; }

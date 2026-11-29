@@ -1,16 +1,11 @@
-import { ComingSoon, ModulePage } from "../../core/ModulePage";
+import { ModulePage } from "../../core/ModulePage";
+import { ReviewQueue } from "./ReviewQueue";
 import type { ModuleDefinition } from "../../core/modules";
 
 function ReviewPage() {
   return (
     <ModulePage title="Review" description="Check completed work against the scope before billing.">
-      <ComingSoon
-        chunk="R1"
-        items={[
-          "Scope of work next to the tech's report",
-          "Approve or send back with notes",
-        ]}
-      />
+      <ReviewQueue />
     </ModulePage>
   );
 }

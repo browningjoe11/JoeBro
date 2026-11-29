@@ -12,7 +12,7 @@ import { Badge, Button, SelectField } from "../../ui";
 import { PhotoBoard } from "./TicketPhotos";
 import { UpsellBoard } from "./Upsells";
 import { CompleteJobSheet } from "./Completion";
-import { canComplete } from "../../core/completion";
+import { canComplete, openSendBack, useOptionalCompletion, type ReviewDecision } from "../../core/completion";
 import "./myDay.css";
 
 /** Everything a tech needs at one stop: the booking, plus the ticket's customer, scope and site. */
@@ -32,8 +32,16 @@ export interface Stop {
   trade: string;
 }
 
-const DAY = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
-const SHORT = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+const DAY = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+});
+const SHORT = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
 /** How far ahead "Next job" looks when the day is empty. */
 const LOOK_AHEAD_DAYS = 14;
 
@@ -106,12 +114,27 @@ export function MyDay() {
       if (e.ticketNumber === null) return base;
       const t = await tickets.get(e.ticketNumber);
       if (!t) return base;
-      const stop: Stop = { ...base, ticketId: t.id, stage: t.stage, trade: t.trade, title: t.title, customer: t.customer, phone: t.phone, scope: t.scope, address: fullAddress(t.site || e.site) };
+      const stop: Stop = {
+        ...base,
+        ticketId: t.id,
+        stage: t.stage,
+        trade: t.trade,
+        title: t.title,
+        customer: t.customer,
+        phone: t.phone,
+        scope: t.scope,
+        address: fullAddress(t.site || e.site),
+      };
       // Site notes (gate codes, lockbox, dogs) and the full address live on the customer's property.
       try {
         const c = t.propertyId ? await contacts.get(t.contactId) : null;
         const p = c?.properties.find((x) => x.id === t.propertyId);
-        if (p) return { ...stop, address: fullAddress(p) || stop.address, accessNotes: p.accessNotes };
+        if (p)
+          return {
+            ...stop,
+            address: fullAddress(p) || stop.address,
+            accessNotes: p.accessNotes,
+          };
       } catch {
         // The ticket's own address is enough to drive there.
       }
@@ -153,12 +176,7 @@ export function MyDay() {
           {lockedToMe ? (
             crew && <CrewChip name={crew.name} color={crew.color} />
           ) : (
-            <SelectField
-              label="Crew"
-              value={crewId ?? ""}
-              onChange={(e) => go({ crew: e.target.value || null })}
-              disabled={activeCrews.length === 0}
-            >
+            <SelectField label="Crew" value={crewId ?? ""} onChange={(e) => go({ crew: e.target.value || null })} disabled={activeCrews.length === 0}>
               {activeCrews.length === 0 && <option value="">No crews yet</option>}
               {activeCrews.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -227,9 +245,7 @@ function StopCard({ stop, n }: { stop: Stop; n: number }) {
       <h3 className="stop-title" id={`stop-${e.id}`}>
         {stop.title}
       </h3>
-      {e.arrivalStart && e.arrivalEnd && (
-        <p className="stop-window">Customer expects you {formatWindow(new Date(e.arrivalStart), new Date(e.arrivalEnd))}</p>
-      )}
+      {e.arrivalStart && e.arrivalEnd && <p className="stop-window">Customer expects you {formatWindow(new Date(e.arrivalStart), new Date(e.arrivalEnd))}</p>}
       {stop.customer && <p className="stop-customer">{stop.customer}</p>}
       {stop.address && <p className="stop-address">{stop.address}</p>}
 
@@ -296,6 +312,7 @@ function StopComplete({ ticketId, stage, title }: { ticketId: string; stage: Sta
   const user = useCurrentUser();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(stage === "review");
+  const backBlock = <SentBack ticketId={ticketId} stage={stage} />;
   if (sent) {
     return (
       <section className="stop-block stop-complete" aria-label="Job complete">
@@ -305,23 +322,50 @@ function StopComplete({ ticketId, stage, title }: { ticketId: string; stage: Sta
       </section>
     );
   }
-  if (!canComplete(user.role, stage)) return null;
+  if (!canComplete(user.role, stage)) return backBlock;
   return (
-    <section className="stop-block stop-complete" aria-label="Finish the job">
-      <Button variant="primary" size="lg" onClick={() => setOpen(true)}>
-        Mark job complete
-      </Button>
-      {open && (
-        <CompleteJobSheet
-          ticketId={ticketId}
-          title={title}
-          onClose={() => setOpen(false)}
-          onCompleted={() => {
-            setOpen(false);
-            setSent(true);
-          }}
-        />
-      )}
+    <>
+      {backBlock}
+      <section className="stop-block stop-complete" aria-label="Finish the job">
+        <Button variant="primary" size="lg" onClick={() => setOpen(true)}>
+          Mark job complete
+        </Button>
+        {open && (
+          <CompleteJobSheet
+            ticketId={ticketId}
+            title={title}
+            onClose={() => setOpen(false)}
+            onCompleted={() => {
+              setOpen(false);
+              setSent(true);
+            }}
+          />
+        )}
+      </section>
+    </>
+  );
+}
+
+/** R1: when the office sent the job back, the tech sees what to fix right on the stop. */
+function SentBack({ ticketId, stage }: { ticketId: string; stage: Stage }) {
+  const backend = useOptionalCompletion();
+  const [back, setBack] = useState<ReviewDecision | null>(null);
+  useEffect(() => {
+    if (stage !== "onsite" || !backend) return setBack(null);
+    let live = true;
+    Promise.all([backend.reviews(ticketId), backend.list(ticketId)]).then(
+      ([reviews, reports]) => live && setBack(openSendBack(reviews, reports)),
+      () => live && setBack(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [backend, ticketId, stage]);
+  if (!back) return null;
+  return (
+    <section className="stop-block stop-sentback" aria-label="Sent back by the office" role="note">
+      <strong>Sent back by the office</strong>
+      <p>{back.notes}</p>
     </section>
   );
 }

@@ -169,6 +169,7 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
           const before = r.photos.filter((p) => p.tag === "before").length;
           return mem.logCompleted(r.ticketId, { report: r.id, number: r.number, done, total: r.scope.length, before, after: r.photos.length - before }, r.completedBy);
         },
+        onReviewed: (d) => mem.logReviewed(d.ticketId, { decision: d.decision, notes: d.notes, report: d.reportId }, d.decidedBy),
       }).backend,
       contacts,
       calendar: memoryCalendar().backend,

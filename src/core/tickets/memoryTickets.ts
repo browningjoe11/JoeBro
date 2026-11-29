@@ -413,5 +413,11 @@ export function memoryTickets(opts: { empty?: boolean; people?: Person[]; contac
     await backend.move(ticketId, "review");
     log({ ticketId, kind: "completed", fromStage: null, toStage: null, data, actorId: actor(actorId) });
   };
-  return { backend, logEmail, logUpsell, logCompleted };
+  /** What review_job does in the database: moves a Review job to Invoicing (approved) or back to Onsite, and logs it. */
+  const logReviewed = async (ticketId: string, data: { decision: string; notes: string; report: string | null }, actorId: string | null) => {
+    if (find(ticketId).stage !== "review") throw new Error("Only a job in Review can be approved or sent back.");
+    await backend.move(ticketId, data.decision === "approved" ? "invoicing" : "onsite");
+    log({ ticketId, kind: "reviewed", fromStage: null, toStage: null, data, actorId: actor(actorId) });
+  };
+  return { backend, logEmail, logUpsell, logCompleted, logReviewed };
 }

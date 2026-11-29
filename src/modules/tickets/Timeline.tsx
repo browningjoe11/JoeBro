@@ -167,6 +167,15 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
           </>
         );
       }
+      case "reviewed": {
+        const d = e.data as { decision?: string; notes?: string };
+        return (
+          <>
+            {d.decision === "approved" ? "approved the work for invoicing" : "sent the job back to the tech"}
+            {d.notes && <span className="timeline-quote">{d.notes}</span>}
+          </>
+        );
+      }
       default:
         return e.kind;
     }

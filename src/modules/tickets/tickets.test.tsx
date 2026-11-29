@@ -73,7 +73,8 @@ describe("creating a ticket", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Pat Nguyen · 12 Main St, Smyrna")).toBeInTheDocument();
     expect(screen.getByText("$4,200")).toBeInTheDocument();
-    expect(within(activity()).getByText(/created the ticket at/)).toHaveTextContent("Preview admin created the ticket at Lead");
+    const list = await screen.findByRole("list", { name: "Activity" });
+    expect(await within(list).findByText(/created the ticket at/)).toHaveTextContent("Preview admin created the ticket at Lead");
   });
 
   it("picks an existing customer and one of their job sites", async () => {
