@@ -78,7 +78,7 @@ const DAY = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", d
 /** "Tuesday, December 1" */
 export const dayWords = (d: Date) => DAY.format(d);
 
-export type NoticeTicket = Pick<Ticket, "id" | "number" | "title" | "customer" | "email" | "site" | "stage">;
+export type NoticeTicket = Pick<Ticket, "id" | "number" | "title" | "customer" | "email" | "site" | "stage" | "trade">;
 
 export interface NoticeSource {
   stop: Pick<NoticeStop, "start" | "end">;

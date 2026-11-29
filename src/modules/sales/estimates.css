@@ -178,3 +178,20 @@
 .email-sig-label { margin: 0 0 var(--sp-1); font-size: var(--text-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .email-sig-text { margin: 0; font-family: var(--f-body); font-size: var(--text-sm); color: var(--ink); white-space: pre-wrap; }
 .email-sent-note { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--good-soft); color: var(--good); font-size: var(--text-sm); }
+
+/* Site visits on the ticket screen (S9) */
+.visit-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.visit-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+.visit-list li:first-child { border-top: 0; }
+.visit-past { color: var(--muted); }
+.visit-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+.visit-who { color: var(--muted); font-size: var(--text-sm); }
+.visit-actions { display: flex; gap: var(--sp-2); justify-content: flex-end; }
+.visit-notes { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--text-sm); white-space: pre-wrap; }
+.visit-day { padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2); }
+.visit-day ul { margin: 0; padding-left: var(--sp-4); font-size: var(--text-sm); }
+.visit-clash { color: var(--warn); font-weight: 600; }
+@media (max-width: 640px) {
+  .visit-list li { grid-template-columns: minmax(0, 1fr); }
+  .visit-actions { justify-content: flex-start; }
+}

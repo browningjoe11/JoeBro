@@ -1,20 +1,8 @@
 /** Day notices (O5): each booked customer's arrival window for a day, emailed with one button. */
-import type { EmailStatus, EmailTemplate } from "../email/types";
+import { DAY_NOTICE_FIELDS, type EmailStatus, type EmailTemplate } from "../email/types";
 
-/** The fields a day notice template can use, in the order they're listed. */
-export const DAY_NOTICE_FIELDS = [
-  { key: "customer_first_name", label: "Customer's first name", sample: "Dana" },
-  { key: "customer_name", label: "Customer's full name", sample: "Dana Whitfield" },
-  { key: "property", label: "Job site address", sample: "118 Fox Hall Dr, Dover" },
-  { key: "job_title", label: "Job name (from the ticket)", sample: "Deck rebuild" },
-  { key: "day", label: "The day, e.g. Tuesday, December 1", sample: "Tuesday, December 1" },
-  { key: "arrival_window", label: "Arrival window, e.g. between 8 and 10 AM", sample: "between 8 and 10 AM" },
-  { key: "crew_name", label: "Crew name", sample: "Crew A" },
-  { key: "sender_first_name", label: "Your first name", sample: "Joe" },
-  { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
-  { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
-  { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
-] as const;
+export { DAY_NOTICE_FIELDS };
+
 
 export type NoticeKey = (typeof DAY_NOTICE_FIELDS)[number]["key"];
 export type NoticeValues = Record<NoticeKey, string>;

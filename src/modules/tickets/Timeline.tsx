@@ -100,8 +100,9 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
           </>
         );
       case "email": {
-        const d = e.data as { to?: string; subject?: string; estimate?: string; version?: number; total?: number; method?: string; notice?: string; day?: string; arrival_start?: string; arrival_end?: string };
-        if (d.notice === "day") {
+        const d0 = e.data as { to?: string; subject?: string; estimate?: string; version?: number; total?: number; method?: string; notice?: string; day?: string; arrival_start?: string; arrival_end?: string };
+        if (d0.notice === "day") {
+          const d = d0;
           const day = d.day ? fromDateKey(d.day) : null;
           return (
             <>
@@ -113,6 +114,17 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
             </>
           );
         }
+        if (e.data.type === "site_visit") {
+          const v = e.data as { to?: string; subject?: string; visit_start?: string; method?: string };
+          return (
+            <>
+              {v.method === "manual" ? "marked a site visit confirmation as sent from their own email" : "emailed a site visit confirmation"}
+              {v.visit_start ? ` for ${formatDateTime(String(v.visit_start))}` : ""} to <strong>{String(v.to ?? "the customer")}</strong>
+              {v.subject && <span className="timeline-quote">Subject: {v.subject}</span>}
+            </>
+          );
+        }
+        const d = e.data as { to?: string; subject?: string; estimate?: string; version?: number; total?: number; method?: string };
         return (
           <>
             {d.method === "manual" ? "marked as sent from their own email" : "emailed"} the estimate{d.estimate ? ` “${d.estimate}”` : ""}

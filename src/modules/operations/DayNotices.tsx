@@ -119,11 +119,11 @@ export function DayNotices() {
         const ticket = ticketMap.get(stop.ticketId) ?? null;
         const crewName = crewById(stop.crewId)?.name ?? "";
         const { last, changed } = noticeState(stop, log);
-        const message = ticket ? fillNotice(template, noticeValues({ stop, ticket, day, crewName, sender: { name: senderName }, company })) : null;
+        const message = ticket ? fillNotice(pickTemplate(templates, ticket.trade, "day_notice") ?? template, noticeValues({ stop, ticket, day, crewName, sender: { name: senderName }, company })) : null;
         const problem = !ticket ? "Couldn't load this job's ticket." : !ticket.email.trim() ? "No email address on file." : !isEmail(ticket.email) ? `${ticket.email} doesn't look like an email address.` : null;
         return { stop, ticket, crewName, message, last, changed, problem };
       }),
-    [stops, ticketMap, log, template, day, senderName, company, crewById],
+    [stops, ticketMap, log, templates, template, day, senderName, company, crewById],
   );
 
   // Pick everyone who can get a notice and hasn't had one for this window yet.
