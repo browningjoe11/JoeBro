@@ -84,10 +84,10 @@ describe("email templates", () => {
 
   it("everyone reads templates; only admins add or change them", async () => {
     for (const who of ["admin", "sales", "operations", "technician"] as const) {
-      await as(who, async (tx) => expect((await tx.query("select id from email_templates")).rows.length, who).toBe(1));
+      await as(who, async (tx) => expect((await tx.query("select id from email_templates where kind = 'estimate'")).rows.length, who).toBe(1));
     }
     await as("admin", async (tx) => {
-      expect(await changed(tx, "update email_templates set subject = 'New subject'")).toBe(1);
+      expect(await changed(tx, "update email_templates set subject = 'New subject' where kind = 'estimate'")).toBe(1);
       expect(await changed(tx, "insert into email_templates (name, subject, body, trade) values ('Decks', 's', 'b', 'Decks')")).toBe(1);
     });
     await as("sales", async (tx) => {

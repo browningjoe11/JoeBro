@@ -1,0 +1,30 @@
+/* Day notices (O5): the send bar, then one card per customer booked that day. */
+.notice-setup { margin: var(--sp-3) 0 0; padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--warn-soft); border-left: 3px solid var(--warn); color: var(--ink); font-size: var(--text-sm); line-height: 1.5; }
+.notice-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-3); padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--brand-soft); border-left: 3px solid var(--brand); color: var(--ink); font-size: var(--text-sm); line-height: 1.5; }
+.notice-bar-text { flex: 1 1 320px; }
+.notice-warn { color: var(--bad); font-size: var(--text-sm); }
+.notice-list { list-style: none; margin: var(--sp-4) 0 0; padding: 0; display: grid; gap: var(--sp-3); }
+.notice-row { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.notice-row.is-picked { border-color: var(--brand); }
+.notice-row.has-problem { background: var(--surface-2); }
+.notice-check { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--brand); cursor: pointer; }
+.notice-check:disabled { cursor: default; }
+.notice-main { display: grid; gap: var(--sp-1); min-width: 0; }
+.notice-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.notice-name { font-weight: 700; font-size: var(--text-base); color: var(--ink); cursor: pointer; }
+.notice-window { font-weight: 700; color: var(--ink); white-space: nowrap; }
+.notice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--text-sm); }
+.notice-to { font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+.notice-preview summary { cursor: pointer; font-size: var(--text-sm); color: var(--brand); font-weight: 600; }
+.notice-preview-body { margin-top: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-sm); line-height: 1.5; }
+.notice-preview-body p { margin: 0 0 var(--sp-2); white-space: pre-wrap; }
+.notice-subject { font-weight: 700; }
+.notice-compose { display: grid; gap: var(--sp-3); }
+.notice-compose textarea { font-family: var(--f-body); line-height: 1.5; }
+.notice-preview-label { margin: 0 0 var(--sp-1); font-size: var(--text-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+@media (max-width: 900px) {
+  .notice-bar .btn { width: 100%; }
+  .notice-row { padding: var(--sp-3); }
+}
+.notice-bar-text > span { display: block; margin-top: 2px; }

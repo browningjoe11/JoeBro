@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail } from "./types";
+import { checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail, type TemplateKind } from "./types";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -7,9 +7,9 @@ const FUNCTION = "send-estimate-email";
 const TEMPLATE_COLUMNS = "id, kind, name, trade, subject, body, is_default, active";
 const SENT_COLUMNS = "id, ticket_id, estimate_id, version, to_email, subject, total, method, sent_by, sent_at";
 
-const toTemplate = (r: Row): EmailTemplate => ({
+export const toTemplate = (r: Row): EmailTemplate => ({
   id: s(r.id),
-  kind: "estimate",
+  kind: (s(r.kind) || "estimate") as TemplateKind,
   name: s(r.name),
   trade: (r.trade as string | null) ?? null,
   subject: s(r.subject),
@@ -42,7 +42,7 @@ function fail(error: { message: string } | null): void {
 }
 
 /** The function's { error } text, or a plain message when it couldn't be reached (not deployed yet). */
-async function functionError(error: unknown): Promise<Error> {
+export async function functionError(error: unknown): Promise<Error> {
   const context = (error as { context?: Response }).context;
   let message = error instanceof Error ? error.message : String(error);
   let code: string | undefined;

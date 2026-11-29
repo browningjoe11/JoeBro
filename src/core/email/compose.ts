@@ -5,11 +5,11 @@
  */
 import type { EstimateDocument } from "../estimate/document";
 import type { CompanySettings } from "../settings/types";
-import { MERGE_FIELDS, type EmailTemplate, type MergeKey, type MergeValues } from "./types";
+import { MERGE_FIELDS, type EmailTemplate, type MergeKey, type MergeValues, type TemplateKind } from "./types";
 
-/** The active template for this trade, else the main (default) one. */
-export function pickTemplate(templates: EmailTemplate[], trade: string | null | undefined): EmailTemplate | null {
-  const live = templates.filter((t) => t.active);
+/** The active template of this kind for this trade, else the kind's main (default) one. */
+export function pickTemplate(templates: EmailTemplate[], trade: string | null | undefined, kind: TemplateKind = "estimate"): EmailTemplate | null {
+  const live = templates.filter((t) => t.active && t.kind === kind);
   const t = (trade ?? "").trim().toLowerCase();
   return (t && live.find((x) => (x.trade ?? "").trim().toLowerCase() === t)) || live.find((x) => x.isDefault) || live[0] || null;
 }
@@ -55,27 +55,30 @@ export function mergeValues({ doc, ticket, sender, company }: MergeSource): Merg
 export const SAMPLE_VALUES = Object.fromEntries(MERGE_FIELDS.map((f) => [f.key, f.sample])) as MergeValues;
 
 const FIELD = /\{\{\s*([a-z_]+)\s*\}\}/g;
-const KNOWN = new Set<string>(MERGE_FIELDS.map((f) => f.key));
 
-export interface Filled {
+export interface Filled<K extends string = MergeKey> {
   text: string;
   /** Fields the template uses that came out blank (worth a look before sending). */
-  blank: MergeKey[];
+  blank: K[];
   /** {{names}} that aren't merge fields, left as typed. */
   unknown: string[];
 }
 
-/** Replaces {{field}} with its value. Unknown names are left as typed so they're easy to spot. */
-export function fillTemplate(text: string, values: MergeValues): Filled {
-  const blank = new Set<MergeKey>();
+/**
+ * Replaces {{field}} with its value. Unknown names are left as typed so they're easy to spot.
+ * `fields` is the list of known fields: the estimate fields unless another kind of email passes its own.
+ */
+export function fillTemplate<K extends string = MergeKey>(text: string, values: Record<K, string>, fields: readonly { key: K }[] = MERGE_FIELDS as unknown as readonly { key: K }[]): Filled<K> {
+  const known = new Set<string>(fields.map((f) => f.key));
+  const blank = new Set<K>();
   const unknown = new Set<string>();
   const out = text.replace(FIELD, (whole, key: string) => {
-    if (!KNOWN.has(key)) {
+    if (!known.has(key)) {
       unknown.add(key);
       return whole;
     }
-    const v = values[key as MergeKey] ?? "";
-    if (!v.trim()) blank.add(key as MergeKey);
+    const v = values[key as K] ?? "";
+    if (!v.trim()) blank.add(key as K);
     return v;
   });
   return { text: out, blank: [...blank], unknown: [...unknown] };

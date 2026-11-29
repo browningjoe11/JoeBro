@@ -1,8 +1,8 @@
 import { useSearchParams } from "react-router-dom";
 
-export type OpsView = "board" | "map";
+export type OpsView = "board" | "map" | "notices";
 
-/** Board / Map toggle shown in both Operations toolbars. Keeps the date, so the map opens on a day of the week in view. */
+/** Board / Map / Notices toggle shown in both Operations toolbars. Keeps the date, so the map opens on a day of the week in view. */
 export function ViewSwitch({ view }: { view: OpsView }) {
   const [params, setParams] = useSearchParams();
   const pick = (v: OpsView) => {
@@ -18,6 +18,9 @@ export function ViewSwitch({ view }: { view: OpsView }) {
       </button>
       <button type="button" aria-pressed={view === "map"} onClick={() => pick("map")}>
         Map
+      </button>
+      <button type="button" aria-pressed={view === "notices"} onClick={() => pick("notices")}>
+        Notices
       </button>
     </div>
   );

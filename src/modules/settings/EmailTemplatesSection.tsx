@@ -14,7 +14,8 @@ export function EmailTemplatesSection() {
 
   async function load() {
     try {
-      setList(await email.templates());
+      // Day notice wording (O5) is edited on the Operations > Day notices screen.
+      setList((await email.templates()).filter((t) => t.kind === "estimate"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

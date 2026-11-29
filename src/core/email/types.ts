@@ -1,10 +1,12 @@
 /** Email templates and estimate emails (S6). */
 
+export type TemplateKind = "estimate" | "day_notice";
+
 /** One editable email template (table email_templates). */
 export interface EmailTemplate {
   id: string;
-  /** Only estimate emails for now; later chunks add site visit and invoice kinds. */
-  kind: "estimate";
+  /** Which emails it's for: estimates (S6) or day notices (O5). Later chunks add more. */
+  kind: TemplateKind;
   name: string;
   /** Used for tickets of this trade; null means any job. */
   trade: string | null;
