@@ -39,7 +39,7 @@ describe("editing contact details from a ticket", () => {
     // This ticket: new number, and the change is on its timeline.
     expect(await within(section("Customer and site")).findByText("(302) 555-0199")).toBeInTheDocument();
     const activity = screen.getByRole("list", { name: "Activity" });
-    expect(within(activity).getByText(/changed the customer's phone from “302.555.0119” to “\(302\) 555-0199”/)).toBeInTheDocument();
+    expect(await within(activity).findByText(/changed the customer's phone from “302.555.0119” to “\(302\) 555-0199”/)).toBeInTheDocument();
     expect(within(activity).getAllByText("Preview admin").length).toBeGreaterThan(0);
 
     // The contact page.
