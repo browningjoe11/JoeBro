@@ -21,6 +21,10 @@ export interface CompanySettings {
   estimateTerms: string;
   /** Days an estimate's price holds after its version is saved. */
   estimateValidDays: number;
+  /** Printed at the bottom of every invoice. One paragraph per line. */
+  invoiceTerms: string;
+  /** Days from the invoice date to the due date (0 = due on receipt). */
+  invoiceDueDays: number;
   /** Module ids an admin switched off. */
   disabledModules: string[];
 }
@@ -72,6 +76,13 @@ export interface SettingsBackend {
   publishLogo(dataUrl: string): Promise<string>;
 }
 
+/** Same wording as the database default (migration 20261129174500). */
+export const DEFAULT_INVOICE_TERMS = [
+  "Payment is due by the date shown above.",
+  "We accept checks made out to Joebros Contracting Services, cash and bank transfer.",
+  "Please write the invoice number on your check. Thank you for your business.",
+].join("\n");
+
 /** Same wording as the database default (migration 20261128210000). */
 export const DEFAULT_ESTIMATE_TERMS = [
   "The price above covers the labor, materials and cleanup for the work described. Anything not listed is not included.",
@@ -94,6 +105,8 @@ export const DEFAULT_COMPANY: CompanySettings = {
   emailLogoUrl: null,
   estimateTerms: DEFAULT_ESTIMATE_TERMS,
   estimateValidDays: 30,
+  invoiceTerms: DEFAULT_INVOICE_TERMS,
+  invoiceDueDays: 14,
   disabledModules: [],
 };
 

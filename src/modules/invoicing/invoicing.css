@@ -1,0 +1,22 @@
+/* Invoices (I1). The paper itself reuses the .estdoc styles from the Sales module. */
+.invdoc-balance { border-top: 0 !important; }
+.invdoc-due th, .invdoc-due td { padding-top: var(--sp-2); font-size: 18px; font-weight: 700; color: var(--paper-ink); }
+
+.inv-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-4); }
+.inv-status strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.inv-ready { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.inv-ready li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.inv-ready-main { flex: 1 1 260px; display: grid; gap: 2px; }
+.inv-ready-main small { color: var(--muted); font-size: var(--text-sm); }
+.inv-ready-value { font-variant-numeric: tabular-nums; color: var(--muted); }
+.inv-form { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; }
+.inv-form .inv-form-wide { grid-column: 1 / -1; }
+.inv-payments { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-bottom: var(--sp-4); }
+.inv-payments th, .inv-payments td { text-align: left; padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.inv-payments .num { text-align: right; }
+.inv-ticket-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.inv-ticket-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.inv-ticket-list .inv-amount { margin-left: auto; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .inv-payments th:nth-child(3), .inv-payments td:nth-child(3) { display: none; }
+}

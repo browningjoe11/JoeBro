@@ -3,7 +3,7 @@ import { useSettings, type CompanySettings } from "../../core/settings";
 import { Button, Section, TextAreaField, TextField } from "../../ui";
 import { logoFromFile } from "./logo";
 
-type TextKey = Exclude<keyof CompanySettings, "logoDataUrl" | "emailLogoUrl" | "disabledModules" | "estimateTerms" | "estimateValidDays">;
+type TextKey = Exclude<keyof CompanySettings, "logoDataUrl" | "emailLogoUrl" | "disabledModules" | "estimateTerms" | "estimateValidDays" | "invoiceTerms" | "invoiceDueDays">;
 
 export function CompanySection() {
   const { backend, company, loading, refresh } = useSettings();
@@ -25,6 +25,9 @@ export function CompanySection() {
     if (!draft.name.trim()) return setMessage({ tone: "bad", text: "Company name is required." });
     if (!Number.isInteger(draft.estimateValidDays) || draft.estimateValidDays < 1 || draft.estimateValidDays > 365) {
       return setMessage({ tone: "bad", text: "Keep estimates valid for 1 to 365 days." });
+    }
+    if (!Number.isInteger(draft.invoiceDueDays) || draft.invoiceDueDays < 0 || draft.invoiceDueDays > 120) {
+      return setMessage({ tone: "bad", text: "Make invoices due in 0 to 120 days." });
     }
     setBusy(true);
     setMessage(null);
@@ -122,6 +125,26 @@ export function CompanySection() {
               value={Number.isFinite(draft.estimateValidDays) ? String(draft.estimateValidDays) : ""}
               onChange={(e) => setDraft({ ...draft, estimateValidDays: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
               info="Printed as “Valid until” a date this many days after the version was saved."
+            />
+          </div>
+          <h3 className="settings-subhead">Invoices</h3>
+          <div className="settings-grid">
+            <TextAreaField
+              label="Terms printed on every invoice"
+              rows={4}
+              value={draft.invoiceTerms}
+              onChange={(e) => setDraft({ ...draft, invoiceTerms: e.target.value })}
+              hint="One paragraph per line. Say how customers can pay you."
+            />
+            <TextField
+              label="Invoices are due in (days)"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={120}
+              value={Number.isFinite(draft.invoiceDueDays) ? String(draft.invoiceDueDays) : ""}
+              onChange={(e) => setDraft({ ...draft, invoiceDueDays: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
+              info="The due date on a new invoice is this many days after its date. 0 means due on receipt. You can change it on each invoice."
             />
           </div>
         </fieldset>

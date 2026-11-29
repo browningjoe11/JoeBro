@@ -1,25 +1,23 @@
-import { ComingSoon, ModulePage } from "../../core/ModulePage";
+import { Route, Routes } from "react-router-dom";
 import type { ModuleDefinition } from "../../core/modules";
+import { InvoiceList } from "./InvoiceList";
+import { InvoicePage } from "./InvoicePage";
+import "../sales/estimates.css";
+import "./invoicing.css";
 
 function InvoicingPage() {
   return (
-    <ModulePage title="Invoicing" description="Invoices, reminders and payment schedules.">
-      <ComingSoon
-        chunk="I1–I5"
-        items={[
-          "Invoice from approved ticket",
-          "Invoice due emails and reminders",
-          "Payment schedules and partial invoices",
-        ]}
-      />
-    </ModulePage>
+    <Routes>
+      <Route index element={<InvoiceList />} />
+      <Route path=":number" element={<InvoicePage />} />
+    </Routes>
   );
 }
 
 export const invoicingModule: ModuleDefinition = {
   id: "invoicing",
   label: "Invoicing",
-  description: "Invoices, reminders and payment schedules.",
+  description: "Invoices for approved jobs, their PDFs and payments.",
   icon: "invoicing",
   group: "workflow",
   order: 70,
