@@ -41,6 +41,10 @@ jobs:
       - name: Deploy send-estimate-email
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy send-estimate-email --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
+      - name: Deploy send-signed-copy
+        if: steps.secrets.outputs.ready == 'true'
+        # Customers sign without a login, so this one takes no JWT; the signing token is the key.
+        run: supabase functions deploy send-signed-copy --project-ref "$SUPABASE_PROJECT_ID" --use-api --no-verify-jwt --yes
       - name: Copy email settings to the functions
         if: steps.secrets.outputs.ready == 'true' && env.RESEND_API_KEY != '' && env.EMAIL_FROM != ''
         run: |

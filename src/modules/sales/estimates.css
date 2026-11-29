@@ -178,3 +178,32 @@
 .email-sig-label { margin: 0 0 var(--sp-1); font-size: var(--text-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .email-sig-text { margin: 0; font-family: var(--f-body); font-size: var(--text-sm); color: var(--ink); white-space: pre-wrap; }
 .email-sent-note { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--good-soft); color: var(--good); font-size: var(--text-sm); }
+
+/* ---------- Customer signing page (S7) ---------- */
+.sign-page { min-height: 100vh; background: var(--bg); color: var(--ink); padding: var(--sp-6) var(--sp-4); }
+.sign-wrap { max-width: 880px; margin: 0 auto; display: grid; gap: var(--sp-5); }
+.sign-head h1 { margin: 0; }
+.sign-company { margin: 0; font-weight: 700; color: var(--brand); }
+.sign-sub { margin: var(--sp-1) 0 0; color: var(--muted); }
+.sign-form, .sign-done { display: grid; gap: var(--sp-4); padding: var(--sp-5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.sign-done { border-color: var(--brand); }
+.sign-form h2, .sign-done h2 { margin: 0; }
+.sign-done p { margin: 0; }
+.sign-agree { display: flex; gap: var(--sp-3); align-items: flex-start; cursor: pointer; }
+.sign-agree input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.sign-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.sign-fine { font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .sign-page { padding: var(--sp-4) var(--sp-3); }
+  .sign-form, .sign-done { padding: var(--sp-4); }
+  .sign-actions .btn { width: 100%; }
+}
+
+/* ---------- Signing panel on the estimate page (S7) ---------- */
+.esign-panel { display: grid; gap: var(--sp-3); }
+.esign-link { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.esign-link code { overflow-wrap: anywhere; font-size: var(--text-sm); background: var(--surface-2); padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-sm); }
+.esign-record { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-4); margin: 0; font-size: var(--text-sm); }
+.esign-record dt { color: var(--muted); }
+.esign-record dd { margin: 0; overflow-wrap: anywhere; }
+.esign-sig { max-width: 260px; max-height: 90px; background: var(--paper); border: 1px solid var(--paper-line); border-radius: var(--radius-sm); }

@@ -106,6 +106,16 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
           </>
         );
       }
+      case "signed": {
+        const d = e.data as { signer?: string; estimate?: string; version?: number; total?: number; ip?: string | null };
+        return (
+          <>
+            signed the estimate{d.estimate ? ` “${d.estimate}”` : ""}
+            {d.version ? ` (version ${d.version}${typeof d.total === "number" ? `, ${formatMoney(Number(d.total))}` : ""})` : ""} online as <strong>{String(d.signer ?? "")}</strong>
+            {d.ip ? <span className="timeline-quote">From IP address {d.ip}</span> : null}
+          </>
+        );
+      }
       default:
         return e.kind;
     }
@@ -118,7 +128,7 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
           <span className="timeline-dot" aria-hidden="true" />
           <div>
             <p className="timeline-text">
-              <strong>{who(e.actorId)}</strong> {describe(e)}
+              <strong>{e.kind === "signed" ? "The customer" : who(e.actorId)}</strong> {describe(e)}
             </p>
             <time className="timeline-time" dateTime={e.createdAt}>
               {formatDateTime(e.createdAt)}

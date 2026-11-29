@@ -32,6 +32,7 @@ export const MERGE_FIELDS = [
   { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
   { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
   { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
+  { key: "signing_link", label: "Link for the customer to review and sign online", sample: "https://joebro-8dc.pages.dev/sign/3f9c…" },
 ] as const;
 
 export type MergeKey = (typeof MERGE_FIELDS)[number]["key"];
@@ -127,6 +128,7 @@ export const DEFAULT_ESTIMATE_BODY = [
   "Thank you for having us out to {{property}}. Your estimate for the {{estimate_title}} is attached as a PDF.",
   "Here is the work we'd do:\n{{scope}}",
   "The total comes to {{total}}, and this price holds until {{valid_until}}.",
-  "If you have questions or want to change anything, just reply to this email or call us at {{company_phone}}. When you're ready to go ahead, reply and let us know and we'll get you on the schedule.",
+  "If you have questions or want to change anything, just reply to this email or call us at {{company_phone}}. When you're ready to go ahead, you can review and sign the estimate online here: {{signing_link}}",
+  "Once it's signed we'll get you on the schedule.",
   "Thank you,\n{{sender_first_name}}",
 ].join("\n\n");
