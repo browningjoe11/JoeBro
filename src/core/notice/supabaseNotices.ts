@@ -34,7 +34,7 @@ export function supabaseNotices(sb: SupabaseClient): NoticeBackend {
       try {
         const { data, error } = await sb.functions.invoke(FUNCTION, { method: "GET" });
         if (error) throw error;
-        return { ready: !!data?.ready, reason: data?.reason };
+        return { ready: !!data?.ready, reason: data?.reason, via: data?.via, from: data?.from };
       } catch (e) {
         const err = await functionError(e);
         return { ready: false, reason: err.message };

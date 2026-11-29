@@ -131,10 +131,14 @@ export interface SentEmail {
 }
 
 export interface EmailStatus {
-  /** True once the email service is deployed and has its Resend key and from address. */
+  /** True once the sender has connected their Gmail, or the shared Resend address is set up. */
   ready: boolean;
   /** Plain words on what's missing, when not ready. */
   reason?: string;
+  /** How it goes out when ready: the sender's own connected Gmail, or the shared company address (Resend). */
+  via?: "gmail" | "resend";
+  /** The address customers see it from. */
+  from?: string;
 }
 
 /** Thrown by sendEstimate when the email service isn't set up, so the screen can offer the manual route. */

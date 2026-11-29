@@ -7,49 +7,23 @@
 // database hands the copy out only once per signed record
 // (signed_copy_for_email), so it can't be used to send mail repeatedly.
 //
-// Uses the same Resend secrets as send-estimate-email (RESEND_API_KEY,
-// EMAIL_FROM). Until they're set it answers { sent: false } and the signing
-// page just offers the download.
+// It goes out from the Gmail of the person who sent the signing link when
+// they connected one (signing_sender_mailbox), else the shared Resend address
+// (RESEND_API_KEY, EMAIL_FROM), as in ../_shared/mailer.ts. With neither it
+// answers { sent: false } and the signing page just offers the download.
 //
 // POST { token } -> { sent: boolean, reason? }
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const ALLOWED_ORIGINS = [/^https:\/\/([a-z0-9-]+\.)?joebro-8dc\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/];
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
-function cors(origin: string | null) {
-  const ok = origin && ALLOWED_ORIGINS.some((re) => re.test(origin));
-  return {
-    "Access-Control-Allow-Origin": ok ? origin! : "https://joebro-8dc.pages.dev",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    Vary: "Origin",
-  };
-}
-
-function envKey(classic: string, json: string): string | undefined {
-  const plain = Deno.env.get(classic);
-  if (plain) return plain;
-  try {
-    const all = JSON.parse(Deno.env.get(json) ?? "{}") as Record<string, string>;
-    return all.default ?? Object.values(all)[0];
-  } catch {
-    return undefined;
-  }
-}
+import { cors, publicKey } from "../_shared/http.ts";
+import { EMAIL, routeFor, sendMail, type Mailbox } from "../_shared/mailer.ts";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 Deno.serve(async (req) => {
-  const headers = { ...cors(req.headers.get("Origin")), "Content-Type": "application/json" };
+  const headers = { ...cors(req.headers.get("Origin"), "POST, OPTIONS"), "Content-Type": "application/json" };
   const reply = (status: number, body: Record<string, unknown>) => new Response(JSON.stringify(body), { status, headers });
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return reply(405, { error: "Use POST." });
-
-  const key = Deno.env.get("RESEND_API_KEY") ?? "";
-  const from = Deno.env.get("EMAIL_FROM") ?? "";
-  const fromBare = (/<([^>]+)>/.exec(from)?.[1] ?? from).trim();
-  if (!key || !EMAIL.test(fromBare)) return reply(200, { sent: false, reason: "Email isn't set up yet." });
 
   let token = "";
   try {
@@ -59,9 +33,13 @@ Deno.serve(async (req) => {
   }
   if (!/^[0-9a-f]{64}$/.test(token)) return reply(400, { error: "That signing link isn't valid." });
 
-  const publicKey = envKey("SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEYS");
-  if (!publicKey) return reply(500, { error: "The email service is missing its Supabase key." });
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, publicKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const key = publicKey();
+  if (!key) return reply(500, { error: "The email service is missing its Supabase key." });
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  // Check there's a way to send before taking the one-time copy.
+  const { data: box } = await db.rpc("signing_sender_mailbox", { p_token: token });
+  const route = await routeFor(null, (box as Mailbox | null) ?? null);
+  if (route.via === "none") return reply(200, { sent: false, reason: "Email isn't set up yet." });
   const { data, error } = await db.rpc("signed_copy_for_email", { p_token: token });
   if (error) return reply(500, { error: error.message });
   if (!data) return reply(200, { sent: false, reason: "Already sent, or not signed yet." });
@@ -86,19 +64,18 @@ Deno.serve(async (req) => {
     .map((p) => `<p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1b2826">${esc(p)}</p>`)
     .join("");
 
-  const name = c.companyName.replace(/[\r\n"<>]/g, "").trim().slice(0, 80);
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: name ? `"${name}" <${fromBare}>` : from,
+  try {
+    await sendMail(route, {
       to,
-      subject: `Signed: your ${c.title} estimate from ${c.companyName}`.replace(/[\r\n]+/g, " "),
+      fromName: c.companyName,
+      replyTo: route.via === "resend" && EMAIL.test((c.officeEmail ?? "").trim()) ? c.officeEmail.trim() : null,
+      subject: `Signed: your ${c.title} estimate from ${c.companyName}`,
       text,
       html,
-      attachments: [{ filename, content: c.pdf }],
-    }),
-  });
-  if (!res.ok) return reply(502, { sent: false, reason: `Resend answered ${res.status}.` });
+      attachments: [{ filename, base64: c.pdf, contentType: "application/pdf" }],
+    });
+  } catch (e) {
+    return reply(502, { sent: false, reason: (e as Error).message });
+  }
   return reply(200, { sent: true });
 });

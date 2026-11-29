@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { SendingFrom } from "../../core/mailbox";
 import { Link } from "react-router-dom";
 import type { CalendarEvent } from "../../core/calendar";
 import { useCurrentUser } from "../../core/currentUser";
@@ -215,6 +216,7 @@ export function EmailVisitSheet({ open, onClose, ticket, visit, visitorName, onS
         </p>
       ) : (
         <div className="email-compose">
+          <SendingFrom status={status} />
           {notReady && (
             <div className="email-notice" role="status">
               <strong>Sending from the app isn't switched on yet.</strong> Open this draft in your own email app (the calendar invite downloads so you can attach it), send

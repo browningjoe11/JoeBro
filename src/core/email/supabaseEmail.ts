@@ -106,7 +106,7 @@ export function supabaseEmail(sb: SupabaseClient): EmailBackend {
       try {
         const { data, error } = await sb.functions.invoke(kind === "site_visit" ? VISIT_FUNCTION : FUNCTION, { method: "GET" });
         if (error) throw error;
-        return { ready: !!data?.ready, reason: data?.reason };
+        return { ready: !!data?.ready, reason: data?.reason, via: data?.via, from: data?.from };
       } catch (e) {
         const err = await functionError(e);
         return { ready: false, reason: err.message };

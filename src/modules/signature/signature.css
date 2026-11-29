@@ -28,3 +28,4 @@
   .sig-side { position: static; }
   .sig-email { padding: var(--sp-3); }
 }
+.sig-mailbox { margin-bottom: var(--sp-4); }
