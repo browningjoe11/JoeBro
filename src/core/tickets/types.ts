@@ -30,7 +30,7 @@ export interface Ticket extends TicketSummary {
 }
 
 /** contact_changed comes from the customer's change log (contact_changes), not ticket_events, and shows on all their tickets. */
-export type EventKind = "created" | "stage_changed" | "updated" | "note" | "email" | "contact_changed" | "signed" | "upsell" | "completed";
+export type EventKind = "created" | "stage_changed" | "updated" | "note" | "email" | "contact_changed" | "signed" | "upsell" | "completed" | "reviewed";
 
 export interface TicketEvent {
   id: string;

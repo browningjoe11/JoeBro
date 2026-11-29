@@ -71,6 +71,54 @@ export interface CompletionBackend {
   list(ticketId: string): Promise<CompletionReport[]>;
   /** Writes the report and moves the ticket to Review. */
   complete(input: CompleteInput): Promise<CompletionReport>;
+  /** Review decisions on a ticket (R1), newest first. */
+  reviews(ticketId: string): Promise<ReviewDecision[]>;
+  /** Approves (Review -> Invoicing) or sends back to the tech (Review -> Onsite). Mirrors review_job. */
+  review(input: ReviewInput): Promise<ReviewDecision>;
+}
+
+// ---------- review (R1) ----------
+
+export type ReviewOutcome = "approved" | "sent_back";
+
+export interface ReviewDecision {
+  id: string;
+  ticketId: string;
+  reportId: string | null;
+  decision: ReviewOutcome;
+  notes: string;
+  /** Scope item keys the reviewer ticked as checked. */
+  checked: string[];
+  decidedBy: string | null;
+  decidedAt: string;
+}
+
+export interface ReviewInput {
+  ticketId: string;
+  decision: ReviewOutcome;
+  notes: string;
+  checked: string[];
+}
+
+/** Roles that may approve or send back (both ends must be stages the role works in). Mirrors review_job. */
+export function canReview(role: Role, stage: Stage, decision: ReviewOutcome): boolean {
+  return stage === "review" && canEditStage(role, "review") && canEditStage(role, decision === "approved" ? "invoicing" : "onsite");
+}
+
+/** Why a decision can't be saved yet, or "" when it can. */
+export function checkReview(decision: ReviewOutcome, notes: string): string {
+  if (notes.trim().length > NOTES_MAX) return "The notes are too long (4,000 characters at most).";
+  if (decision === "sent_back" && !notes.trim()) return "Tell the tech what to fix in the notes.";
+  return "";
+}
+
+/** The send-back the tech should act on: the newest decision, when it was a send-back made after the newest report. */
+export function openSendBack(reviews: ReviewDecision[], reports: CompletionReport[]): ReviewDecision | null {
+  const last = reviews[0];
+  if (!last || last.decision !== "sent_back") return null;
+  const report = reports[0];
+  if (report && report.completedAt > last.decidedAt) return null;
+  return last;
 }
 
 // ---------- rules ----------
@@ -97,7 +145,12 @@ const SECTIONS = ["labor", "materials", "adders"] as const;
 
 /** The checklist from an estimate (its signed or newest version, else the draft) and the approved upsells. */
 export function buildScope(
-  estimate: { title: string; lines: EstimateInput; notes: string; version: number | null } | null,
+  estimate: {
+    title: string;
+    lines: EstimateInput;
+    notes: string;
+    version: number | null;
+  } | null,
   upsells: TicketUpsell[],
   ticketScope = "",
 ): JobScope {
@@ -115,7 +168,12 @@ export function buildScope(
     }
   }
   for (const u of upsells.filter((x) => x.status === "approved")) {
-    items.push({ key: `upsell:${u.id}`, text: u.name, detail: describeQuantity(u.quantity, u.unit), source: "upsell" });
+    items.push({
+      key: `upsell:${u.id}`,
+      text: u.name,
+      detail: describeQuantity(u.quantity, u.unit),
+      source: "upsell",
+    });
   }
   const source = estimate ? `${estimate.title.trim() || "Estimate"}, ${estimate.version !== null ? `version ${estimate.version}` : "draft"}` : "";
   return { source, notes: estimate?.notes.trim() || ticketScope, items };

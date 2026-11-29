@@ -13,3 +13,8 @@ export function useCompletion(): CompletionBackend {
   if (!ctx) throw new Error("useCompletion must be used inside <CompletionProvider>");
   return ctx;
 }
+
+/** The backend when one is provided, else null (for small add-ons that can quietly hide). */
+export function useOptionalCompletion(): CompletionBackend | null {
+  return useContext(CompletionContext);
+}
