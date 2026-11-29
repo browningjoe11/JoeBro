@@ -1,0 +1,56 @@
+/* ---------- Completion report (M4): checklist sheet and the report ---------- */
+.complete { display: grid; gap: var(--sp-4); }
+.complete-block { display: grid; gap: var(--sp-2); }
+.complete-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.complete-head h3 { margin: 0; font-size: var(--text-lg); }
+.complete-src { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.complete-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.complete-item {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-3);
+  min-height: 52px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); cursor: pointer;
+}
+.complete-item input { width: 24px; height: 24px; accent-color: var(--good); }
+.complete-item--done { border-color: var(--good); background: var(--good-soft); }
+.complete-text { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-weight: 600; overflow-wrap: anywhere; }
+.complete-detail { color: var(--muted); white-space: nowrap; }
+.complete-scope summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.complete-scope p { margin: var(--sp-2) 0 0; white-space: pre-wrap; }
+.complete-photos { margin: 0; color: var(--muted); }
+.complete-photos--warn { color: var(--warn); font-weight: 600; }
+.complete-why { margin-right: auto; color: var(--bad); font-weight: 600; }
+
+.report { display: grid; gap: var(--sp-4); }
+.report + .report-earlier, .report-earlier + .report-earlier { margin-top: var(--sp-4); }
+.report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.report-when { font-weight: 600; }
+.report-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--sp-4); }
+.report-block { display: grid; gap: var(--sp-2); align-content: start; }
+.report-block h4 { margin: 0; font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.report-scope { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.report-scope li { display: grid; grid-template-columns: 24px 1fr auto; gap: var(--sp-2); align-items: baseline; padding: var(--sp-1) 0; border-bottom: 1px solid var(--line); }
+.report-mark { font-weight: 700; text-align: center; }
+.report-done .report-mark { color: var(--good); }
+.report-open .report-mark, .report-open .report-item { color: var(--bad); }
+.report-tag { color: var(--muted); font-size: var(--text-sm); }
+.report-detail { color: var(--muted); white-space: nowrap; }
+.report-notes { margin: 0; white-space: pre-wrap; padding: var(--sp-3); border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--line); }
+.report-photos { display: grid; gap: var(--sp-2); max-width: 760px; }
+.report-photos-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.report-photos-headrow { font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.report-photo { display: grid; gap: var(--sp-1); align-content: start; }
+.report-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); }
+.report-photo a:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; display: block; }
+.report-photo--none { display: grid; place-items: center; aspect-ratio: 4 / 3; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); font-size: var(--text-sm); }
+.report-cap { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.report-earlier summary { cursor: pointer; color: var(--brand); font-weight: 600; margin-bottom: var(--sp-3); }
+
+.stop-complete { display: grid; gap: var(--sp-2); }
+.stop-complete-done { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--good-soft); color: var(--good); font-weight: 600; }
+
+@media (max-width: 700px) {
+  .report-cols { grid-template-columns: 1fr; }
+  .report-photos-row { gap: var(--sp-2); }
+  .complete-item { grid-template-columns: auto 1fr; }
+  .complete-detail { grid-column: 2; }
+}
