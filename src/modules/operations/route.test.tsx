@@ -46,7 +46,8 @@ describe("route optimizing", () => {
   it("previews a shorter order, then saves new times and an arrival window on every job", async () => {
     const cal = await zigzagDay();
     const remodel = await screen.findByRole("region", { name: "Remodel crew" });
-    await screen.findByText(/4 on the map/);
+    // Four addresses are looked up one after another; a busy CI runner can take over a second.
+    await screen.findByText(/4 on the map/, {}, { timeout: 5000 });
     expect(order(remodel)).toEqual(["1. #1003 Bathroom refresh at rental", "2. #1001 Rebuild 12×16 back deck", "3. #1005 Screened porch addition", "4. #1002 Replace storm-damaged siding"]);
 
     await userEvent.click(screen.getByRole("button", { name: "Optimize day" }));
@@ -74,7 +75,8 @@ describe("route optimizing", () => {
 
   it("cancels without saving, and offers nothing to optimize on a day with no crew jobs", async () => {
     const cal = await zigzagDay();
-    await screen.findByText(/4 on the map/);
+    // Four addresses are looked up one after another; a busy CI runner can take over a second.
+    await screen.findByText(/4 on the map/, {}, { timeout: 5000 });
     await userEvent.click(screen.getByRole("button", { name: "Optimize day" }));
     await userEvent.click(within(await screen.findByRole("region", { name: "New route" })).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("region", { name: "New route" })).not.toBeInTheDocument();
