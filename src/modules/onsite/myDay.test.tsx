@@ -7,6 +7,8 @@ import { ContactsProvider, memoryContacts } from "../../core/contacts";
 import { CrewsProvider, memoryCrews, SAMPLE_CREW_IDS } from "../../core/crews";
 import { CurrentUserProvider } from "../../core/currentUser";
 import { memoryPhotos, PhotosProvider } from "../../core/photos";
+import { memoryPriceBook, PriceBookProvider } from "../../core/pricebook";
+import { memoryUpsells, UpsellsProvider } from "../../core/upsells";
 import { memoryTickets, TicketsProvider } from "../../core/tickets";
 import { MyDay } from "./MyDay";
 
@@ -36,7 +38,11 @@ async function openAsTech(date: Date, linked = true) {
             <CrewsProvider backend={crews.backend}>
               <CalendarProvider backend={memoryCalendar().backend}>
                 <PhotosProvider backend={memoryPhotos().backend}>
+                  <PriceBookProvider backend={memoryPriceBook().backend}>
+                    <UpsellsProvider backend={memoryUpsells().backend}>
                   <MyDay />
+                    </UpsellsProvider>
+                  </PriceBookProvider>
                 </PhotosProvider>
               </CalendarProvider>
             </CrewsProvider>
