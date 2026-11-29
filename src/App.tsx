@@ -18,6 +18,7 @@ import { memoryPhotos, PhotosProvider, type PhotosBackend } from "./core/photos"
 import { EmailProvider, memoryEmail, type EmailBackend } from "./core/email";
 import { memorySigning, SigningProvider, type SigningBackend } from "./core/esign";
 import { SignEstimatePage } from "./modules/sales/SignEstimatePage";
+import { memoryNotices, NoticeProvider, type NoticeBackend } from "./core/notice";
 import { MODULES, modulesFor } from "./modules/registry";
 
 interface AppProps {
@@ -51,6 +52,8 @@ interface AppProps {
   email?: EmailBackend;
   /** Signing links and signed estimates; also serves the customer's /sign/:token page, which needs no login. Preview mode keeps them in memory. */
   signing?: SigningBackend;
+  /** Day notices (O5): the log and the send service. Preview mode keeps them in memory and doesn't send. */
+  notices?: NoticeBackend;
 }
 
 type Backends = {
@@ -66,10 +69,11 @@ type Backends = {
   signatures?: SignatureBackend;
   photos?: PhotosBackend;
   email?: EmailBackend;
+  notices?: NoticeBackend;
 };
 
-export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email, signing }: AppProps) {
-  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email };
+export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email, notices, signing }: AppProps) {
+  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, email, notices };
   const [previewSigning] = useState(() => memorySigning());
   const main = !auth ? (
     <PreviewApp initialRole={initialRole} backends={backends} />
@@ -154,6 +158,11 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
           mem.logEmail(e.ticketId, { type: "site_visit", to: e.to, subject: e.subject, visit_start: e.visitStart, method: e.method }, e.sentBy);
         },
       }).backend,
+      notices: memoryNotices({
+        onLogged: (n) => {
+          mem.logEmail(n.ticketId, { notice: "day", to: n.to, subject: n.subject, day: n.noticeDate, arrival_start: n.arrivalStart, arrival_end: n.arrivalEnd, method: n.method }, n.sentBy);
+        },
+      }).backend,
     };
   });
   return (
@@ -169,7 +178,9 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
                       <EstimatesProvider backend={backends.estimates ?? fallback.estimates}>
                         <SignaturesProvider backend={backends.signatures ?? fallback.signatures}>
                           <PhotosProvider backend={backends.photos ?? fallback.photos}>
-                            <EmailProvider backend={backends.email ?? fallback.email}>{children}</EmailProvider>
+                            <EmailProvider backend={backends.email ?? fallback.email}>
+                              <NoticeProvider backend={backends.notices ?? fallback.notices}>{children}</NoticeProvider>
+                            </EmailProvider>
                           </PhotosProvider>
                         </SignaturesProvider>
                       </EstimatesProvider>

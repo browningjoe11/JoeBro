@@ -48,6 +48,9 @@ jobs:
       - name: Deploy send-visit-email
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy send-visit-email --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
+      - name: Deploy send-day-notices
+        if: steps.secrets.outputs.ready == 'true'
+        run: supabase functions deploy send-day-notices --project-ref "$SUPABASE_PROJECT_ID" --use-api --yes
       - name: Copy email settings to the functions
         if: steps.secrets.outputs.ready == 'true' && env.RESEND_API_KEY != '' && env.EMAIL_FROM != ''
         run: |

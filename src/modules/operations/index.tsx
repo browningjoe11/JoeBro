@@ -4,7 +4,7 @@ import { OperationsPage } from "./OperationsPage";
 export const operationsModule: ModuleDefinition = {
   id: "operations",
   label: "Operations",
-  description: "Plan the week: drag signed jobs onto crew lanes, confirm them, and see each day on a map.",
+  description: "Plan the week: drag signed jobs onto crew lanes, confirm them, see each day on a map, and tell customers their arrival window.",
   icon: "operations",
   group: "workflow",
   order: 40,

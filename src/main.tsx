@@ -17,6 +17,7 @@ import { supabaseSignatures } from "./core/signature";
 import { supabasePhotos } from "./core/photos";
 import { supabaseEmail } from "./core/email";
 import { supabaseSigning } from "./core/esign";
+import { supabaseNotices } from "./core/notice";
 import { getSupabase } from "./lib/supabase";
 import "./styles/tokens.css";
 import "./styles/app.css";
@@ -37,11 +38,12 @@ const signatures = supabase ? supabaseSignatures(supabase) : undefined;
 const photos = supabase ? supabasePhotos(supabase) : undefined;
 const email = supabase ? supabaseEmail(supabase) : undefined;
 const signing = supabase ? supabaseSigning(supabase) : undefined;
+const notices = supabase ? supabaseNotices(supabase) : undefined;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
-      <App auth={auth} settings={settings} tickets={tickets} contacts={contacts} calendar={calendar} priceBook={priceBook} crmImport={crmImport} crews={crews} geo={geo} estimates={estimates} signatures={signatures} photos={photos} email={email} signing={signing} />
+      <App auth={auth} settings={settings} tickets={tickets} contacts={contacts} calendar={calendar} priceBook={priceBook} crmImport={crmImport} crews={crews} geo={geo} estimates={estimates} signatures={signatures} photos={photos} email={email} notices={notices} signing={signing} />
     </BrowserRouter>
   </StrictMode>,
 );
