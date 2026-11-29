@@ -154,6 +154,19 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
           </>
         );
       }
+      case "completed": {
+        const d = e.data as { number?: number; done?: number; total?: number; before?: number; after?: number };
+        const photos = (d.before ?? 0) + (d.after ?? 0);
+        return (
+          <>
+            marked the job complete{d.number && d.number > 1 ? ` (report ${d.number})` : ""}
+            <span className="timeline-quote">
+              {d.total ? `${d.done ?? 0} of ${d.total} scope items done` : "No scope items"}
+              {photos ? ` · ${d.before ?? 0} before, ${d.after ?? 0} after photos` : " · no photos"}
+            </span>
+          </>
+        );
+      }
       default:
         return e.kind;
     }

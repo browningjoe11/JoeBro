@@ -11,6 +11,8 @@ import { useTickets, type Stage } from "../../core/tickets";
 import { Badge, Button, SelectField } from "../../ui";
 import { PhotoBoard } from "./TicketPhotos";
 import { UpsellBoard } from "./Upsells";
+import { CompleteJobSheet } from "./Completion";
+import { canComplete } from "../../core/completion";
 import "./myDay.css";
 
 /** Everything a tech needs at one stop: the booking, plus the ticket's customer, scope and site. */
@@ -277,6 +279,8 @@ function StopCard({ stop, n }: { stop: Stop; n: number }) {
         </section>
       )}
 
+      {e.kind === "job" && stop.ticketId && stop.stage && <StopComplete ticketId={stop.ticketId} stage={stop.stage} title={stop.title} />}
+
       {stop.ticketNumber !== null && (
         <footer className="stop-foot">
           <Link to={`/tickets/${stop.ticketNumber}`}>Open ticket #{stop.ticketNumber}</Link>
@@ -284,5 +288,40 @@ function StopCard({ stop, n }: { stop: Stop; n: number }) {
         </footer>
       )}
     </article>
+  );
+}
+
+/** "Mark job complete" at the bottom of a job stop (M4): writes the completion report and sends the job to Review. */
+function StopComplete({ ticketId, stage, title }: { ticketId: string; stage: Stage; title: string }) {
+  const user = useCurrentUser();
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(stage === "review");
+  if (sent) {
+    return (
+      <section className="stop-block stop-complete" aria-label="Job complete">
+        <p className="stop-complete-done" role="status">
+          Job complete. The report went to the office for review.
+        </p>
+      </section>
+    );
+  }
+  if (!canComplete(user.role, stage)) return null;
+  return (
+    <section className="stop-block stop-complete" aria-label="Finish the job">
+      <Button variant="primary" size="lg" onClick={() => setOpen(true)}>
+        Mark job complete
+      </Button>
+      {open && (
+        <CompleteJobSheet
+          ticketId={ticketId}
+          title={title}
+          onClose={() => setOpen(false)}
+          onCompleted={() => {
+            setOpen(false);
+            setSent(true);
+          }}
+        />
+      )}
+    </section>
   );
 }

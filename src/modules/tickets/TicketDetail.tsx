@@ -4,6 +4,8 @@ import { CONTACT_EDITOR_ROLES, mergeTimeline, useContacts, type Contact, type Co
 import { ModulePage } from "../../core/ModulePage";
 import { TicketPhotosSection } from "../onsite/TicketPhotos";
 import { TicketUpsellsSection } from "../onsite/Upsells";
+import { CompleteJobSheet, TicketCompletionSection } from "../onsite/Completion";
+import { canComplete } from "../../core/completion";
 import { TicketEstimates } from "../sales/TicketEstimates";
 import { TicketSiteVisits } from "../sales/SiteVisits";
 import { VISIT_BOOKER_ROLES } from "../../core/visits";
@@ -44,6 +46,8 @@ export function TicketDetail() {
   const [moveError, setMoveError] = useState<string | null>(null);
   const [losing, setLosing] = useState(false);
   const [booking, setBooking] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [reportVersion, setReportVersion] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -166,7 +170,14 @@ export function TicketDetail() {
                 variant={isBack(m) ? "secondary" : "primary"}
                 disabled={moving}
                 // Booking a site visit picks the time first; saving the booking moves the ticket.
-                onClick={() => (m.to === "site_visit" && m.from === "lead" && VISIT_BOOKER_ROLES.includes(user.role) ? setBooking(true) : void move(m.to))}
+                // Marking a job complete writes the completion report first; complete_job then moves the ticket.
+                onClick={() =>
+                  m.to === "site_visit" && m.from === "lead" && VISIT_BOOKER_ROLES.includes(user.role)
+                    ? setBooking(true)
+                    : m.to === "review" && m.from === "onsite"
+                      ? setCompleting(true)
+                      : void move(m.to)
+                }
               >
                 {m.label}
               </Button>
@@ -196,6 +207,20 @@ export function TicketDetail() {
       <TicketPhotosSection ticketId={t.id} />
 
       <TicketUpsellsSection ticketId={t.id} stage={t.stage} customer={t.customer} trade={t.trade} onApproved={() => void load()} />
+
+      <TicketCompletionSection ticketId={t.id} people={people} version={reportVersion} />
+      {completing && canComplete(user.role, t.stage) && (
+        <CompleteJobSheet
+          ticketId={t.id}
+          title={t.title}
+          onClose={() => setCompleting(false)}
+          onCompleted={() => {
+            setCompleting(false);
+            setReportVersion((v) => v + 1);
+            void load();
+          }}
+        />
+      )}
 
       <Section
         title="Customer and site"

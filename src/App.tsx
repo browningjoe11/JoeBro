@@ -20,6 +20,7 @@ import { EmailProvider, memoryEmail, type EmailBackend } from "./core/email";
 import { memorySigning, SigningProvider, type SigningBackend } from "./core/esign";
 import { SignEstimatePage } from "./modules/sales/SignEstimatePage";
 import { memoryNotices, NoticeProvider, type NoticeBackend } from "./core/notice";
+import { buildScope, CompletionProvider, memoryCompletion, type CompletionBackend } from "./core/completion";
 import { MODULES, modulesFor } from "./modules/registry";
 
 interface AppProps {
@@ -57,6 +58,8 @@ interface AppProps {
   signing?: SigningBackend;
   /** Day notices (O5): the log and the send service. Preview mode keeps them in memory and doesn't send. */
   notices?: NoticeBackend;
+  /** Completion reports (M4). Preview mode keeps them in memory. */
+  completion?: CompletionBackend;
 }
 
 type Backends = {
@@ -74,10 +77,11 @@ type Backends = {
   upsells?: UpsellsBackend;
   email?: EmailBackend;
   notices?: NoticeBackend;
+  completion?: CompletionBackend;
 };
 
-export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, signing }: AppProps) {
-  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices };
+export function App({ auth = null, initialRole = "admin", settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, signing, completion }: AppProps) {
+  const backends = { settings, tickets, contacts, calendar, priceBook, crmImport, crews, geo, estimates, signatures, photos, upsells, email, notices, completion };
   const [previewSigning] = useState(() => memorySigning());
   const main = !auth ? (
     <PreviewApp initialRole={initialRole} backends={backends} />
@@ -140,11 +144,32 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
     const contacts = memoryContacts().backend;
     const mem = memoryTickets({ contacts });
     const tickets = mem.backend;
+    // Saving a version sets the ticket's estimated value, as the database does.
+    const estimates = memoryEstimates({ onVersion: (ticketId, total) => tickets.update(ticketId, { estimatedValue: total }) }).backend;
+    const photos = memoryPhotos().backend;
+    // Approving adds the total to the ticket and its timeline, as approve_upsells does.
+    const upsells = memoryUpsells({
+      onApproved: (a) => mem.logUpsell(a.ticketId, a.total, { signer: a.signerName, items: a.items, approval: a.id }, a.takenBy),
+    }).backend;
     return {
       settings: memorySettings().backend,
       tickets,
-      // Saving a version sets the ticket's estimated value, as the database does.
-      estimates: memoryEstimates({ onVersion: (ticketId, total) => tickets.update(ticketId, { estimatedValue: total }) }).backend,
+      estimates,
+      // The checklist comes from the newest estimate (its newest version, else the draft) plus approved upsells, as job_scope does.
+      completion: memoryCompletion({
+        scope: async (ticketId) => {
+          const [est] = await estimates.list({ ticketId });
+          const [ver] = est ? await estimates.versions(est.id) : [];
+          const source = ver ? { ...ver, version: ver.version } : est ? { ...est, version: null } : null;
+          return buildScope(source, (await upsells.list(ticketId)).upsells);
+        },
+        photos: (ticketId) => photos.list(ticketId),
+        onCompleted: (r) => {
+          const done = r.scope.filter((i) => i.done).length;
+          const before = r.photos.filter((p) => p.tag === "before").length;
+          return mem.logCompleted(r.ticketId, { report: r.id, number: r.number, done, total: r.scope.length, before, after: r.photos.length - before }, r.completedBy);
+        },
+      }).backend,
       contacts,
       calendar: memoryCalendar().backend,
       priceBook: memoryPriceBook().backend,
@@ -152,11 +177,8 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
       crews: memoryCrews().backend,
       geo: memoryGeo().backend,
       signatures: memorySignatures().backend,
-      photos: memoryPhotos().backend,
-      // Approving adds the total to the ticket and its timeline, as approve_upsells does.
-      upsells: memoryUpsells({
-        onApproved: (a) => mem.logUpsell(a.ticketId, a.total, { signer: a.signerName, items: a.items, approval: a.id }, a.takenBy),
-      }).backend,
+      photos,
+      upsells,
       // Logged emails show on the ticket's timeline, as the database trigger does.
       email: memoryEmail({
         onLogged: (e) => {
@@ -188,7 +210,9 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
                           <PhotosProvider backend={backends.photos ?? fallback.photos}>
                             <UpsellsProvider backend={backends.upsells ?? fallback.upsells}>
                               <EmailProvider backend={backends.email ?? fallback.email}>
-                                <NoticeProvider backend={backends.notices ?? fallback.notices}>{children}</NoticeProvider>
+                                <NoticeProvider backend={backends.notices ?? fallback.notices}>
+                                  <CompletionProvider backend={backends.completion ?? fallback.completion}>{children}</CompletionProvider>
+                                </NoticeProvider>
                               </EmailProvider>
                             </UpsellsProvider>
                           </PhotosProvider>

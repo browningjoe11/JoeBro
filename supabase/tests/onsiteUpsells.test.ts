@@ -175,7 +175,7 @@ describe("the customer's approval", () => {
       const a = await add(tx, BATH);
       await expect(refused(tx, () => approve(tx, OTHER, [a]))).rejects.toThrow();
       await tx.query("update tickets set stage = 'onsite' where id = $1", [BATH]);
-      await tx.query("update tickets set stage = 'review' where id = $1", [BATH]);
+      await tx.query("select complete_job($1, '{}', 'Done.')", [BATH]);
       await expect(refused(tx, () => approve(tx, BATH, [a]))).rejects.toThrow(/scheduled or onsite/);
     });
   });

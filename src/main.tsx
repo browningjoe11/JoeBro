@@ -16,6 +16,7 @@ import { supabaseEstimates } from "./core/estimate";
 import { supabaseSignatures } from "./core/signature";
 import { supabasePhotos } from "./core/photos";
 import { supabaseUpsells } from "./core/upsells";
+import { supabaseCompletion } from "./core/completion";
 import { supabaseEmail } from "./core/email";
 import { supabaseSigning } from "./core/esign";
 import { supabaseNotices } from "./core/notice";
@@ -41,11 +42,12 @@ const upsells = supabase ? supabaseUpsells(supabase) : undefined;
 const email = supabase ? supabaseEmail(supabase) : undefined;
 const signing = supabase ? supabaseSigning(supabase) : undefined;
 const notices = supabase ? supabaseNotices(supabase) : undefined;
+const completion = supabase ? supabaseCompletion(supabase) : undefined;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
-      <App auth={auth} settings={settings} tickets={tickets} contacts={contacts} calendar={calendar} priceBook={priceBook} crmImport={crmImport} crews={crews} geo={geo} estimates={estimates} signatures={signatures} photos={photos} upsells={upsells} email={email} notices={notices} signing={signing} />
+      <App auth={auth} settings={settings} tickets={tickets} contacts={contacts} calendar={calendar} priceBook={priceBook} crmImport={crmImport} crews={crews} geo={geo} estimates={estimates} signatures={signatures} photos={photos} upsells={upsells} email={email} notices={notices} signing={signing} completion={completion} />
     </BrowserRouter>
   </StrictMode>,
 );

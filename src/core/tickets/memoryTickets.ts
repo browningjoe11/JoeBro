@@ -407,5 +407,11 @@ export function memoryTickets(opts: { empty?: boolean; people?: Person[]; contac
     await backend.update(ticketId, { estimatedValue: Math.round(((t.estimatedValue ?? 0) + total) * 100) / 100 });
     log({ ticketId, kind: "upsell", fromStage: null, toStage: null, data: { ...data, total }, actorId: actor(actorId) });
   };
-  return { backend, logEmail, logUpsell };
+  /** What complete_job does in the database: moves the job to Review (through Onsite) and logs the report. */
+  const logCompleted = async (ticketId: string, data: Record<string, unknown>, actorId: string | null) => {
+    if (find(ticketId).stage === "scheduled") await backend.move(ticketId, "onsite");
+    await backend.move(ticketId, "review");
+    log({ ticketId, kind: "completed", fromStage: null, toStage: null, data, actorId: actor(actorId) });
+  };
+  return { backend, logEmail, logUpsell, logCompleted };
 }
