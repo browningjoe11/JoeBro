@@ -246,6 +246,14 @@ h1, h2, h3 { font-family: var(--f-display); letter-spacing: 0.01em; line-height:
 .timeline-item--stage_changed .timeline-dot { background: var(--brand); }
 .timeline-item--note .timeline-dot { background: var(--hivis); }
 .timeline-item--created .timeline-dot { background: var(--good); }
+.timeline-item--contact .timeline-dot { background: var(--ev-blue); }
+.timeline-item--booking .timeline-dot { background: var(--ev-purple); }
+.timeline-item--photo .timeline-dot { background: var(--ev-orange); }
+.timeline-item--estimate .timeline-dot { background: var(--ev-teal); }
+.activity-filters { margin-bottom: var(--sp-3); }
+.activity-filters .field:first-child { flex: 0 1 220px; }
+.activity-filters > .btn { margin-left: 0; }
+.activity-count { margin: 0 0 var(--sp-3); }
 .timeline-text { margin: 0; }
 .timeline-quote { display: block; margin-top: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--line-strong); background: var(--surface-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; white-space: pre-wrap; }
 .timeline-time { color: var(--muted); font-size: var(--text-sm); }

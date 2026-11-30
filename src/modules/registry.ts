@@ -10,6 +10,7 @@ import { reviewModule } from "./review";
 import { invoicingModule } from "./invoicing";
 import { priceBookModule } from "./price-book";
 import { importModule } from "./import";
+import { activityModule } from "./activity";
 import { settingsModule } from "./settings";
 import { signatureModule } from "./signature";
 import { styleguideModule } from "./styleguide";
@@ -26,6 +27,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   reviewModule,
   invoicingModule,
   priceBookModule,
+  activityModule,
   importModule,
   signatureModule,
   settingsModule,

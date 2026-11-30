@@ -28,7 +28,7 @@ import { Badge, Button, Section, SelectField, Sheet, TextAreaField, TextField } 
 import { EditContact, EditProperty } from "../contacts/EditSheets";
 import { formatMoney, fromDateInput, parseMoney, stageTone, toDateInput } from "./format";
 import { StageBar } from "./StageBar";
-import { Timeline } from "./Timeline";
+import { ActivityLog, LogContactSheet } from "./ActivityLog";
 
 export function TicketDetail() {
   const { number } = useParams();
@@ -48,6 +48,7 @@ export function TicketDetail() {
   const [losing, setLosing] = useState(false);
   const [booking, setBooking] = useState(false);
   const [completing, setCompleting] = useState(false);
+  const [loggingContact, setLoggingContact] = useState(false);
   const [reportVersion, setReportVersion] = useState(0);
 
   const load = useCallback(async () => {
@@ -263,15 +264,34 @@ export function TicketDetail() {
         </dl>
       </Section>
 
-      <Section title="Activity" storageKey="tickets.activity" summary={`${timeline.length} ${timeline.length === 1 ? "entry" : "entries"}`}>
+      <Section
+        title="Activity"
+        storageKey="tickets.activity"
+        summary={`${timeline.length} ${timeline.length === 1 ? "entry" : "entries"}`}
+        info="Everything that happened on this ticket and with this customer: who did it and when. Filter by person, type or dates."
+        actions={
+          <Button size="sm" variant="ghost" onClick={() => setLoggingContact(true)}>
+            Log a call or visit
+          </Button>
+        }
+      >
         <NoteForm
           onAdd={async (text) => {
             await backend.addNote(t.id, text, user.id);
             await load();
           }}
         />
-        <Timeline events={timeline} people={peopleById} />
+        <ActivityLog events={timeline} people={peopleById} />
       </Section>
+      <LogContactSheet
+        open={loggingContact}
+        customer={t.customer}
+        onClose={() => setLoggingContact(false)}
+        onSave={async (entry) => {
+          await backend.logContact(t.id, entry, user.id);
+          await load();
+        }}
+      />
 
       {editing?.what === "contact" && (
         <EditContact contact={editing.contact} notice={everywhere(editing.contact)} onClose={() => setEditing(null)} onSaved={load} />

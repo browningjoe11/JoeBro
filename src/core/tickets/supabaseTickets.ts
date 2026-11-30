@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Role } from "../modules";
 import type { Stage, Transition } from "./stages";
-import type { ContactOption, Person, Ticket, TicketEvent, TicketPatch, TicketSummary, TicketsBackend } from "./types";
+import { checkContactLog } from "../activity";
+import type { ActivityEntry, ContactOption, Person, Ticket, TicketEvent, TicketPatch, TicketSummary, TicketsBackend } from "./types";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -19,6 +20,18 @@ function fail(error: { message: string; code?: string } | null): void {
   if (/properties_zip_shape/.test(m)) throw new Error("ZIP should be 5 digits.");
   if (/tickets_title_present/.test(m)) throw new Error("Give the ticket a short title.");
   throw new Error(m);
+}
+
+function toEvent(e: Row): TicketEvent {
+  return {
+    id: s(e.id),
+    kind: e.kind as TicketEvent["kind"],
+    fromStage: (e.from_stage as Stage) ?? null,
+    toStage: (e.to_stage as Stage) ?? null,
+    data: (e.data as Record<string, unknown>) ?? {},
+    actorId: (e.actor_id as string) ?? null,
+    createdAt: s(e.created_at),
+  };
 }
 
 function contactName(c: Row | null | undefined): string {
@@ -102,15 +115,7 @@ export function supabaseTickets(sb: SupabaseClient): TicketsBackend {
         .order("created_at", { ascending: false })
         .limit(500);
       fail(error);
-      return ((data ?? []) as Row[]).map<TicketEvent>((e) => ({
-        id: s(e.id),
-        kind: e.kind as TicketEvent["kind"],
-        fromStage: (e.from_stage as Stage) ?? null,
-        toStage: (e.to_stage as Stage) ?? null,
-        data: (e.data as Record<string, unknown>) ?? {},
-        actorId: (e.actor_id as string) ?? null,
-        createdAt: s(e.created_at),
-      }));
+      return ((data ?? []) as Row[]).map(toEvent);
     },
 
     async transitions() {
@@ -250,6 +255,31 @@ export function supabaseTickets(sb: SupabaseClient): TicketsBackend {
         data: { text: text.trim() },
       });
       fail(error);
+    },
+
+    async logContact(ticketId, entry, actorId) {
+      const problems = checkContactLog(entry);
+      const first = Object.values(problems)[0];
+      if (first) throw new Error(first);
+      const data: Record<string, unknown> = { method: entry.method, direction: entry.direction, summary: entry.summary.trim() };
+      if (entry.at) data.at = new Date(entry.at).toISOString();
+      const { error } = await sb.from("ticket_events").insert({ ticket_id: ticketId, actor_id: actorId, kind: "contact", data });
+      fail(error);
+    },
+
+    async activity({ start, end, limit = 1000 }) {
+      const { data, error } = await sb
+        .from("ticket_events")
+        .select("id, kind, from_stage, to_stage, data, actor_id, created_at, tickets(number, title)")
+        .gte("created_at", start)
+        .lt("created_at", end)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      fail(error);
+      return ((data ?? []) as Row[]).map<ActivityEntry>((e) => {
+        const t = (Array.isArray(e.tickets) ? e.tickets[0] : e.tickets) as Row | null;
+        return { ...toEvent(e), ticketNumber: Number(t?.number ?? 0), ticketTitle: s(t?.title) };
+      });
     },
   };
 }
