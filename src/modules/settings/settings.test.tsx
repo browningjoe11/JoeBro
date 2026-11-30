@@ -37,8 +37,13 @@ describe("Settings", () => {
     // Fields stay locked until the saved settings have loaded.
     await waitFor(() => expect(name).toBeEnabled());
     expect(name).toHaveValue("Joebros Contracting Services");
-    await userEvent.clear(name);
+    // The loaded profile can land once more after the field unlocks; clear until it stays empty.
+    await waitFor(async () => {
+      await userEvent.clear(name);
+      expect(name).toHaveValue("");
+    });
     await userEvent.type(name, "Acme Home Services");
+    await waitFor(() => expect(name).toHaveValue("Acme Home Services"));
     await userEvent.type(screen.getByRole("textbox", { name: /license number/i }), "2026-0001");
     await userEvent.click(screen.getByRole("button", { name: "Save company profile" }));
 
@@ -46,7 +51,7 @@ describe("Settings", () => {
     const brand = screen.getByTestId("brand-name");
     expect(brand).toHaveTextContent("Acme");
     expect(brand).toHaveTextContent("Home Services");
-    expect(document.title).toBe("Acme Home Services");
+    await waitFor(() => expect(document.title).toBe("Acme Home Services"));
     expect((await mem.backend.loadCompany()).licenseNumber).toBe("2026-0001");
   });
 

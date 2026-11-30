@@ -45,7 +45,7 @@ export function EmailTemplatesSection() {
       title="Email templates"
       storageKey="settings.emailTemplates"
       summary={list ? `${list.filter((t) => t.active).length}` : undefined}
-      info="The wording of the emails customers get: estimates and site visit confirmations. Fields in {{double braces}} are filled in for each customer. A template for a trade is used for that trade's jobs; the main one for everything else."
+      info="The wording of the emails customers get: estimates, site visit confirmations, day notices and invoices. Fields in {{double braces}} are filled in for each customer. A template for a trade is used for that trade's jobs; the main one for everything else."
       actions={
         <Button size="sm" onClick={() => newFrom(list?.find((t) => t.isDefault))}>
           Add template
@@ -66,7 +66,7 @@ export function EmailTemplatesSection() {
               <div>
                 <strong>{t.name}</strong>
                 <span className="tpl-meta">
-                  <Badge tone={t.kind === "site_visit" ? "brand" : "neutral"}>{TEMPLATE_KIND_LABELS[t.kind]}</Badge>
+                  <Badge tone={t.kind === "site_visit" ? "brand" : t.kind === "invoice" ? "good" : "neutral"}>{TEMPLATE_KIND_LABELS[t.kind]}</Badge>
                   {t.isDefault ? <Badge tone="info">Main</Badge> : t.trade ? <Badge>{t.trade}</Badge> : <Badge>Any job</Badge>}
                   {!t.active && <Badge>Switched off</Badge>}
                 </span>

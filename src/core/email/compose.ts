@@ -5,7 +5,7 @@
  */
 import type { EstimateDocument } from "../estimate/document";
 import type { CompanySettings } from "../settings/types";
-import { MERGE_FIELDS, type EmailTemplate, type MergeField, type MergeKey, type MergeValues, type TemplateKind, type VisitMergeValues } from "./types";
+import { MERGE_FIELDS, type EmailTemplate, type InvoiceMergeValues, type MergeField, type MergeKey, type MergeValues, type TemplateKind, type VisitMergeValues } from "./types";
 
 /** The active template of this kind for this trade, else the kind's main (default) one. */
 export function pickTemplate(templates: EmailTemplate[], trade: string | null | undefined, kind: TemplateKind = "estimate"): EmailTemplate | null {
@@ -92,6 +92,52 @@ export function visitMergeValues({ ticket, visit, sender, company, now }: VisitM
     visit_date: visitDateText(start, now),
     visit_time: visitTimeText(start, end),
     visitor_name: (visit.visitorName || sender.name).trim(),
+    sender_first_name: firstNameOf(sender.name),
+    sender_name: sender.name.trim(),
+    company_name: company.name.trim(),
+    company_phone: company.phone.trim(),
+  };
+}
+
+export interface InvoiceMergeSource {
+  invoice: {
+    number: number;
+    title: string;
+    /** The "work done" paragraphs printed on the invoice (one per line). */
+    notes: string;
+    total: number;
+    /** Total less payments so far. */
+    balance: number;
+    /** YYYY-MM-DD */
+    dueOn: string;
+  };
+  ticket: { customer: string; site: string; scope: string };
+  sender: { name: string };
+  company: Pick<CompanySettings, "name" | "phone">;
+}
+
+/** "2026-12-13" → "December 13, 2026" (read as a calendar day, never shifted by time zone). */
+export function longDayOf(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return y && m && d ? longDate.format(new Date(y, m - 1, d)) : "";
+}
+
+/** Every merge field's value for an invoice email (I2): personal to the customer and the work done. */
+export function invoiceMergeValues({ invoice, ticket, sender, company }: InvoiceMergeSource): InvoiceMergeValues {
+  const lines = invoice.notes
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return {
+    customer_first_name: firstNameOf(ticket.customer),
+    customer_name: ticket.customer.trim(),
+    property: ticket.site.trim(),
+    job_title: invoice.title.trim(),
+    work_done: lines.length ? lines.join("\n") : ticket.scope.trim() || invoice.title.trim(),
+    invoice_number: String(invoice.number),
+    invoice_total: money.format(invoice.total),
+    amount_due: money.format(invoice.balance),
+    due_date: longDayOf(invoice.dueOn),
     sender_first_name: firstNameOf(sender.name),
     sender_name: sender.name.trim(),
     company_name: company.name.trim(),

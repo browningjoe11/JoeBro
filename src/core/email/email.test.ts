@@ -1,8 +1,8 @@
 import { buildEstimateDocument, calculateEstimate, EMPTY_LINES, type EstimateInput } from "../estimate";
 import { DEFAULT_COMPANY } from "../settings/types";
-import { DEFAULT_TEMPLATE, memoryEmail } from "./memoryEmail";
-import { fillTemplate, firstNameOf, mergeValues, pickTemplate, renderEmailHtml, renderEmailText, SAMPLE_VALUES } from "./compose";
-import { EmailNotReadyError, type EmailTemplate } from "./types";
+import { DEFAULT_INVOICE_TEMPLATE, DEFAULT_TEMPLATE, memoryEmail } from "./memoryEmail";
+import { fillTemplate, firstNameOf, invoiceMergeValues, mergeValues, pickTemplate, renderEmailHtml, renderEmailText, SAMPLE_VALUES } from "./compose";
+import { DEFAULT_INVOICE_BODY, EmailNotReadyError, INVOICE_MERGE_FIELDS, mergeFieldsFor, type EmailTemplate } from "./types";
 
 const company = { ...DEFAULT_COMPANY, phone: "(302) 555-0100" };
 const deckLines: EstimateInput = { ...EMPTY_LINES, labor: [{ id: "l1", name: "Carpenter", unit: "hr", quantity: 32, rate: 85 }] };
@@ -101,5 +101,29 @@ describe("memoryEmail", () => {
     await expect(backend.saveTemplate({ kind: "estimate", name: "Roof 2", trade: "roofing", subject: "s", body: "b", isDefault: false, active: true })).rejects.toThrow(/already a template/);
     await backend.saveTemplate({ ...roof, trade: null, isDefault: true });
     expect((await backend.templates()).filter((t) => t.isDefault && t.kind === "estimate").map((t) => t.id)).toEqual([roof.id]);
+  });
+});
+
+describe("invoice emails (I2)", () => {
+  const base = {
+    invoice: { number: 1004, title: "Bathroom refresh", notes: "", total: 1500, balance: 1000, dueOn: "2027-01-05" },
+    ticket: { customer: "Pat & Sam Lee", site: "9 Elm St, Milford", scope: "Retile the shower." },
+    sender: { name: "Joe Browning" },
+    company: { name: "Joebros Contracting Services", phone: "" },
+  };
+
+  it("fills the amount due, due date and work done for this customer", () => {
+    const v = invoiceMergeValues(base);
+    expect(v).toMatchObject({ customer_first_name: "Pat & Sam", invoice_number: "1004", invoice_total: "$1,500.00", amount_due: "$1,000.00", due_date: "January 5, 2027", work_done: "Retile the shower." });
+    const filled = fillTemplate(DEFAULT_INVOICE_BODY, v, INVOICE_MERGE_FIELDS);
+    expect(filled.text).toContain("The amount due is $1,000.00, due by January 5, 2027.");
+    expect(filled.blank).toEqual(["company_phone"]);
+    expect(filled.unknown).toEqual([]);
+  });
+
+  it("uses the invoice's own notes for the work done, one line each", () => {
+    expect(invoiceMergeValues({ ...base, invoice: { ...base.invoice, notes: " Retiled the shower.\n\nNew vanity. " } }).work_done).toBe("Retiled the shower.\nNew vanity.");
+    expect(pickTemplate([DEFAULT_TEMPLATE, DEFAULT_INVOICE_TEMPLATE], null, "invoice")?.id).toBe("tpl-invoice");
+    expect(mergeFieldsFor("invoice")).toBe(INVOICE_MERGE_FIELDS);
   });
 });

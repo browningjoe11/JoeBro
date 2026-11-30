@@ -1,6 +1,8 @@
 import {
   checkTemplate,
   DEFAULT_ESTIMATE_BODY,
+  DEFAULT_INVOICE_BODY,
+  DEFAULT_INVOICE_SUBJECT,
   DEFAULT_ESTIMATE_SUBJECT,
   DEFAULT_VISIT_BODY,
   DEFAULT_VISIT_SUBJECT,
@@ -9,6 +11,7 @@ import {
   type EmailBackend,
   type EmailTemplate,
   type SentEmail,
+  type SentInvoiceEmail,
   type SentVisitEmail,
 } from "./types";
 
@@ -20,6 +23,8 @@ export interface MemoryEmailOptions {
   onLogged?: (e: SentEmail) => void | Promise<void>;
   /** Called after each logged site visit confirmation (S9). */
   onVisitLogged?: (e: SentVisitEmail) => void | Promise<void>;
+  /** Called after each logged invoice email (I2). */
+  onInvoiceLogged?: (e: SentInvoiceEmail) => void | Promise<void>;
 }
 
 export const DEFAULT_TEMPLATE: EmailTemplate = {
@@ -44,11 +49,23 @@ export const DEFAULT_VISIT_TEMPLATE: EmailTemplate = {
   active: true,
 };
 
+export const DEFAULT_INVOICE_TEMPLATE: EmailTemplate = {
+  id: "tpl-invoice",
+  kind: "invoice",
+  name: "Invoice",
+  trade: null,
+  subject: DEFAULT_INVOICE_SUBJECT,
+  body: DEFAULT_INVOICE_BODY,
+  isDefault: true,
+  active: true,
+};
+
 /** Templates and sent emails kept in memory for preview mode and tests. Same rules as the database. */
 export function memoryEmail(opts: MemoryEmailOptions = {}) {
-  let templates: EmailTemplate[] = structuredClone(opts.templates ?? [DEFAULT_TEMPLATE, DEFAULT_VISIT_TEMPLATE]);
+  let templates: EmailTemplate[] = structuredClone(opts.templates ?? [DEFAULT_TEMPLATE, DEFAULT_VISIT_TEMPLATE, DEFAULT_INVOICE_TEMPLATE]);
   const sent: SentEmail[] = [];
   const visits: SentVisitEmail[] = [];
+  const invoiceMails: SentInvoiceEmail[] = [];
   const outbox: unknown[] = [];
   let n = 0;
   const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -68,6 +85,23 @@ export function memoryEmail(opts: MemoryEmailOptions = {}) {
     await opts.onVisitLogged?.(row);
     return structuredClone(row);
   }
+
+  async function logInvoice(e: Omit<SentInvoiceEmail, "id" | "sentAt">): Promise<SentInvoiceEmail> {
+    if (!isEmail(e.to)) throw new Error("Enter the customer's email address.");
+    const row: SentInvoiceEmail = { ...e, id: `invoice-mail-${++n}`, sentAt: new Date().toISOString() };
+    invoiceMails.unshift(row);
+    await opts.onInvoiceLogged?.(row);
+    return structuredClone(row);
+  }
+  const invoiceRow = (req: Pick<SentInvoiceEmail, "invoiceId" | "ticketId" | "invoiceNumber" | "amountDue" | "dueOn" | "to" | "subject">) => ({
+    invoiceId: req.invoiceId,
+    ticketId: req.ticketId,
+    invoiceNumber: req.invoiceNumber,
+    amountDue: req.amountDue,
+    dueOn: req.dueOn,
+    to: req.to.trim(),
+    subject: req.subject,
+  });
 
   const backend: EmailBackend = {
     async templates() {
@@ -119,6 +153,20 @@ export function memoryEmail(opts: MemoryEmailOptions = {}) {
       await tick();
       return structuredClone(visits.filter((v) => v.ticketId === ticketId));
     },
+    async sendInvoice(req, actorId) {
+      await tick();
+      if (!opts.ready) throw new EmailNotReadyError();
+      outbox.push(structuredClone(req));
+      return logInvoice({ ...invoiceRow(req), method: "sent", sentBy: actorId });
+    },
+    async logInvoiceManual(req, actorId) {
+      await tick();
+      return logInvoice({ ...invoiceRow(req), method: "manual", sentBy: actorId });
+    },
+    async invoiceEmails(invoiceId) {
+      await tick();
+      return structuredClone(invoiceMails.filter((m) => m.invoiceId === invoiceId));
+    },
   };
-  return { backend, sent, visits, outbox };
+  return { backend, sent, visits, invoiceMails, outbox };
 }

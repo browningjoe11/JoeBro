@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ModulePage } from "../../core/ModulePage";
 import { useCurrentUser } from "../../core/currentUser";
+import { useEmail, type SentInvoiceEmail } from "../../core/email";
 import { logoAsPng, type DetailLevel } from "../../core/estimate";
 import {
   balanceOf,
@@ -27,7 +28,10 @@ import { STAGE_LABELS, useTickets, type Ticket } from "../../core/tickets";
 import { Badge, Button, Section, SelectField, Sheet, TextAreaField, TextField } from "../../ui";
 import { formatMoney } from "../sales/format";
 import { formatDay, STATE_TONES } from "./format";
+import { EmailInvoiceSheet } from "./EmailInvoiceSheet";
 import { InvoiceSheet } from "./InvoiceSheet";
+
+const sentAt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** /invoicing/:number?detail=itemized|summary: the customer invoice, its PDF, due date and payments. */
 export function InvoicePage() {
@@ -35,6 +39,7 @@ export function InvoicePage() {
   const [params, setParams] = useSearchParams();
   const invoices = useInvoices();
   const tickets = useTickets();
+  const email = useEmail();
   const { company } = useSettings();
   const { role, id: actorId } = useCurrentUser();
   const canEdit = canEditInvoices(role);
@@ -46,12 +51,16 @@ export function InvoicePage() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);
+  const [emailing, setEmailing] = useState(false);
+  const [mails, setMails] = useState<SentInvoiceEmail[]>([]);
+  const [sentNotice, setSentNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const inv = await invoices.get(Number(number));
       if (!inv) return setInvoice(null);
-      const [pays, list] = await Promise.all([invoices.payments(inv.id), tickets.list()]);
+      const [pays, list, sent] = await Promise.all([invoices.payments(inv.id), tickets.list(), email.invoiceEmails(inv.id).catch(() => [] as SentInvoiceEmail[])]);
+      setMails(sent);
       const summary = list.find((t) => t.id === inv.ticketId);
       setTicket(summary ? await tickets.get(summary.number) : null);
       setPayments(pays);
@@ -60,7 +69,7 @@ export function InvoicePage() {
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
     }
-  }, [invoices, tickets, number]);
+  }, [invoices, tickets, email, number]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -135,6 +144,12 @@ export function InvoicePage() {
             Balance <strong data-testid="balance">{formatMoney(balance)}</strong> of {formatMoney(invoice.total)} · due {formatDay(invoice.dueOn)}
           </span>
         )}
+        {mails[0] && (
+          <span className="settings-help" data-testid="last-emailed">
+            {mails[0].method === "manual" ? "Marked as sent" : "Emailed"} to {mails[0].to} on {sentAt.format(new Date(mails[0].sentAt))}
+            {mails.length > 1 ? ` (${mails.length} times in all)` : ""}
+          </span>
+        )}
         {open && balance <= 0 && ticket?.stage === "invoicing" && (
           <span className="settings-help">
             Paid in full. Move the ticket to {STAGE_LABELS.paid} from <Link to={`/tickets/${ticket.number}`}>the ticket screen</Link>.
@@ -157,12 +172,22 @@ export function InvoicePage() {
           <option value="summary">Summary by part</option>
         </SelectField>
         <div className="estdoc-actions">
-          <Button variant="primary" disabled={pdfBusy} onClick={() => void download()}>
+          {canEdit && open && ticket && (
+            <Button variant="primary" onClick={() => (setSentNotice(null), setEmailing(true))}>
+              Email customer
+            </Button>
+          )}
+          <Button variant={canEdit && open && ticket ? "secondary" : "primary"} disabled={pdfBusy} onClick={() => void download()}>
             {pdfBusy ? "Making PDF…" : "Download PDF"}
           </Button>
           <Button onClick={() => window.print()}>Print</Button>
         </div>
       </div>
+      {sentNotice && (
+        <p className="settings-notice estdoc-noprint" role="status">
+          {sentNotice}
+        </p>
+      )}
       {pdfError && (
         <p className="settings-error estdoc-noprint" role="alert">
           Couldn't make the PDF: {pdfError}
@@ -177,6 +202,20 @@ export function InvoicePage() {
         <PaymentsSection invoice={invoice} payments={payments} canEdit={canEdit && open} actorId={actorId} onChanged={load} />
         {canEdit && open && <DetailsSection invoice={invoice} onSaved={load} onVoid={() => setVoiding(true)} hasPayments={payments.length > 0} />}
       </div>
+      {ticket && canEdit && open && (
+        <EmailInvoiceSheet
+          open={emailing}
+          onClose={() => setEmailing(false)}
+          invoice={invoice}
+          doc={doc}
+          ticket={ticket}
+          onSent={(m) => {
+            setEmailing(false);
+            setSentNotice(m.method === "manual" ? `Marked invoice ${m.invoiceNumber} as sent to ${m.to}. It's on the ticket's history.` : `Invoice ${m.invoiceNumber} is on its way to ${m.to}.`);
+            void load();
+          }}
+        />
+      )}
       <VoidSheet invoice={invoice} open={voiding} onClose={() => setVoiding(false)} onVoided={() => (setVoiding(false), void load())} />
     </ModulePage>
   );
