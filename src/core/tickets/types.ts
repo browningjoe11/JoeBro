@@ -1,5 +1,6 @@
 import type { Role } from "../modules";
 import type { Stage, Transition } from "./stages";
+import type { ContactLog } from "../activity";
 
 export interface TicketSummary {
   id: string;
@@ -30,7 +31,22 @@ export interface Ticket extends TicketSummary {
 }
 
 /** contact_changed comes from the customer's change log (contact_changes), not ticket_events, and shows on all their tickets. */
-export type EventKind = "created" | "stage_changed" | "updated" | "note" | "email" | "contact_changed" | "signed" | "upsell" | "completed" | "reviewed" | "invoice";
+export type EventKind =
+  | "created"
+  | "stage_changed"
+  | "updated"
+  | "note"
+  | "email"
+  | "contact_changed"
+  | "signed"
+  | "upsell"
+  | "completed"
+  | "reviewed"
+  | "invoice"
+  | "contact"
+  | "estimate"
+  | "booking"
+  | "photo";
 
 export interface TicketEvent {
   id: string;
@@ -41,6 +57,12 @@ export interface TicketEvent {
   data: Record<string, unknown>;
   actorId: string | null;
   createdAt: string;
+}
+
+/** An entry on the Activity log page: which ticket it was on. */
+export interface ActivityEntry extends TicketEvent {
+  ticketNumber: number;
+  ticketTitle: string;
 }
 
 export interface Person {
@@ -116,4 +138,8 @@ export interface TicketsBackend {
   update(ticketId: string, patch: TicketPatch): Promise<void>;
   move(ticketId: string, to: Stage, lostReason?: string): Promise<void>;
   addNote(ticketId: string, text: string, actorId: string | null): Promise<void>;
+  /** L3: a call, text, email or visit logged by hand. */
+  logContact(ticketId: string, entry: ContactLog, actorId: string | null): Promise<void>;
+  /** L3: entries on every ticket the reader can see, between two times (end exclusive), newest first. */
+  activity(range: { start: string; end: string; limit?: number }): Promise<ActivityEntry[]>;
 }

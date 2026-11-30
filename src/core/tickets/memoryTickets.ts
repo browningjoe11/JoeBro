@@ -1,5 +1,6 @@
 import { DEFAULT_TRANSITIONS, START_STAGES, type Stage } from "./stages";
-import type { ContactOption, Person, Ticket, TicketEvent, TicketPatch, TicketsBackend } from "./types";
+import { checkContactLog } from "../activity";
+import type { ActivityEntry, ContactOption, Person, Ticket, TicketEvent, TicketPatch, TicketsBackend } from "./types";
 
 /**
  * The customer side of the in-memory store (memoryContacts' backend). When given, tickets read the
@@ -396,6 +397,26 @@ export function memoryTickets(opts: { empty?: boolean; people?: Person[]; contac
         data: { text: text.trim() },
         actorId: actor(actorId),
       });
+    },
+    async logContact(ticketId, entry, actorId) {
+      await tick();
+      find(ticketId);
+      const first = Object.values(checkContactLog(entry))[0];
+      if (first) throw new Error(first);
+      const data: Record<string, unknown> = { method: entry.method, direction: entry.direction, summary: entry.summary.trim() };
+      if (entry.at) data.at = new Date(entry.at).toISOString();
+      log({ ticketId, kind: "contact", fromStage: null, toStage: null, data, actorId: actor(actorId) });
+    },
+    async activity({ start, end, limit = 1000 }) {
+      await tick();
+      return events
+        .filter((e) => e.createdAt >= start && e.createdAt < end)
+        .reverse()
+        .slice(0, limit)
+        .map<ActivityEntry>(({ ticketId, ...e }) => {
+          const t = tickets.find((x) => x.id === ticketId);
+          return { ...e, ticketNumber: t?.number ?? 0, ticketTitle: t?.title ?? "" };
+        });
     },
   };
   /** What the estimate_emails trigger does in the database: puts a sent email on the ticket's timeline. */

@@ -17,6 +17,7 @@ import { CREATOR_ROLES, STAGE_LABELS, useTickets, type ContactOption, type Perso
 import { Badge, Button, DataTable, Section, type Column } from "../../ui";
 import { formatDate, formatMoney, stageTone } from "../tickets/format";
 import { Timeline } from "../tickets/Timeline";
+import { ActivityLog } from "../tickets/ActivityLog";
 import { DuplicateWarning, useDuplicateCheck } from "./ContactForm";
 import { EditContact, EditProperty } from "./EditSheets";
 
@@ -263,7 +264,7 @@ export function ContactDetail() {
           </Section>
 
           <Section title="History" storageKey="contacts.detail.history" info="Everything that happened on this customer's tickets, newest first.">
-            <Timeline
+            <ActivityLog
               events={history}
               people={people}
               empty="Nothing has happened for this customer yet."

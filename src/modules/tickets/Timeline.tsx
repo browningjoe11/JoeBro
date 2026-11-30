@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CHANGE_LABELS } from "../../core/contacts/changes";
+import { contactVerb } from "../../core/activity";
 import { STAGE_LABELS, type Person, type Stage, type TicketEvent } from "../../core/tickets";
 import { fromDateKey } from "../../core/calendar";
 import { formatWindow } from "../../core/route/plan";
@@ -260,6 +261,75 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
           default:
             return <>changed invoice{no}</>;
         }
+      }
+      case "contact": {
+        const d = e.data as { summary?: string; at?: string };
+        return (
+          <>
+            {contactVerb(e.data)}
+            {d.at && <> on {formatDateTime(d.at)}</>}
+            {d.summary && <span className="timeline-quote">{d.summary}</span>}
+          </>
+        );
+      }
+      case "estimate": {
+        const d = e.data as { estimate?: string; version?: number; total?: number; label?: string };
+        return (
+          <>
+            saved version {d.version ?? ""} of the estimate{d.estimate ? ` “${d.estimate}”` : ""}
+            {d.total !== undefined && d.total !== null ? ` (${CENTS.format(Number(d.total))})` : ""}
+            {d.label && <span className="timeline-quote">{d.label}</span>}
+          </>
+        );
+      }
+      case "booking": {
+        const d = e.data as { action?: string; event_kind?: string; title?: string; start?: string; from_start?: string; crew?: string; status?: string };
+        const what = d.event_kind === "site_visit" ? "a site visit" : d.event_kind === "job" ? "the job" : `“${d.title ?? "a booking"}”`;
+        const when = d.start ? formatDateTime(d.start) : "";
+        const crew = d.crew ? ` for ${d.crew}` : "";
+        switch (d.action) {
+          case "booked":
+            return (
+              <>
+                booked {what}
+                {crew} {when && <>on {when}</>}
+                {d.status === "tentative" && " (tentative)"}
+              </>
+            );
+          case "moved":
+            return (
+              <>
+                moved {what}
+                {crew}
+                {d.from_start ? ` from ${formatDateTime(d.from_start)}` : ""} to {when}
+              </>
+            );
+          case "confirmed":
+            return (
+              <>
+                confirmed {what}
+                {crew} {when && <>on {when}</>}
+              </>
+            );
+          case "removed":
+            return (
+              <>
+                removed {what}
+                {crew} {when && <>that was on {when}</>}
+              </>
+            );
+          default:
+            return <>changed {what}</>;
+        }
+      }
+      case "photo": {
+        const d = e.data as { action?: string; tag?: string; caption?: string };
+        return (
+          <>
+            {d.action === "removed" ? "removed" : "added"} {d.tag === "after" ? "an after" : "a before"} photo
+            {d.caption && <span className="timeline-quote">{d.caption}</span>}
+          </>
+        );
       }
       default:
         return e.kind;
