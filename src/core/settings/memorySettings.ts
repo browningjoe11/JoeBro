@@ -1,5 +1,5 @@
 import type { Role } from "../modules";
-import { DEFAULT_COMPANY, type CompanySettings, type Invite, type ListItem, type SettingsBackend, type TeamMember } from "./types";
+import { checkReviewUrl, DEFAULT_COMPANY, type CompanySettings, type Invite, type ListItem, type SettingsBackend, type TeamMember } from "./types";
 
 /** Same starting choices as the settings migration. */
 const DEFAULT_LISTS: [ListItem["list"], string][] = [
@@ -40,6 +40,8 @@ export function memorySettings(seed: { team?: TeamMember[]; company?: Partial<Co
       if (!Number.isInteger(next.estimateValidDays) || next.estimateValidDays < 1 || next.estimateValidDays > 365) throw new Error("Keep estimates valid for 1 to 365 days.");
       if (!Number.isInteger(next.invoiceDueDays) || next.invoiceDueDays < 0 || next.invoiceDueDays > 120) throw new Error("Make invoices due in 0 to 120 days.");
       if (next.invoiceTerms.length > 5000) throw new Error("The invoice terms are too long. Keep them under 5,000 characters.");
+      const badLink = checkReviewUrl(next.googleReviewUrl);
+      if (badLink) throw new Error(badLink);
       if (next.estimateTerms.length > 5000) throw new Error("The estimate terms are too long. Keep them under 5,000 characters.");
       company = structuredClone(next);
     },

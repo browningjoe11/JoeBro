@@ -14,18 +14,23 @@ import {
   type Invoice,
   type ScheduleStatus,
 } from "../../core/invoice";
+import { useEmail, type SentReviewRequest } from "../../core/email";
 import type { Stage } from "../../core/tickets";
 import { useUpsells } from "../../core/upsells";
 import { Badge, Button, Section } from "../../ui";
 import { formatMoney } from "../sales/format";
 import { STATE_TONES } from "./format";
 import { useCreateInvoice } from "./useCreateInvoice";
+import { EmailReviewSheet } from "./EmailReviewSheet";
+import type { ReviewTicket } from "./reviewRequest";
+
+const askedOn = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 /** Stages where a payment schedule can have a part due (signed onwards). */
 const BILLABLE: readonly Stage[] = ["signed", "scheduling", "scheduled", "onsite", "review", "invoicing", "paid"];
 
 /** The invoices on one ticket, shown on the ticket screen, with the one-click Create invoice for approved jobs. */
-export function TicketInvoices({ ticketId, stage, refreshKey }: { ticketId: string; stage: Stage; refreshKey?: unknown }) {
+export function TicketInvoices({ ticketId, stage, refreshKey, ticket }: { ticketId: string; stage: Stage; refreshKey?: unknown; ticket?: ReviewTicket }) {
   const backend = useInvoices();
   const upsells = useUpsells();
   const { role } = useCurrentUser();
@@ -101,7 +106,53 @@ export function TicketInvoices({ ticketId, stage, refreshKey }: { ticketId: stri
           {createError.text}
         </p>
       )}
+      {stage === "paid" && <ReviewRequestRow ticketId={ticketId} ticket={ticket} canEdit={canEdit} refreshKey={refreshKey} />}
     </Section>
+  );
+}
+
+/** I5: whether the customer of a paid job was asked for a Google review, with Send review request. */
+function ReviewRequestRow({ ticketId, ticket, canEdit, refreshKey }: { ticketId: string; ticket?: ReviewTicket; canEdit: boolean; refreshKey?: unknown }) {
+  const email = useEmail();
+  const [list, setList] = useState<SentReviewRequest[] | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    email
+      .reviewRequests(ticketId)
+      .then((l) => live && setList(l))
+      .catch(() => live && setList([]));
+    return () => {
+      live = false;
+    };
+  }, [email, ticketId, refreshKey, version]);
+
+  if (list === null) return null;
+  const last = list[0];
+  return (
+    <div className="inv-review" data-testid="review-request">
+      <span>
+        <strong>Google review</strong>{" "}
+        {last ? (
+          <>
+            asked {askedOn.format(new Date(last.sentAt))} ({last.method === "manual" ? "marked as sent from their own email" : last.auto ? "sent on its own when the job was paid" : "sent by hand"}) to {last.to}
+            {list.length > 1 ? `, ${list.length} times in all` : ""}.
+          </>
+        ) : (
+          "not asked yet."
+        )}
+      </span>
+      {canEdit && ticket && (
+        <Button size="sm" variant={last ? "ghost" : "primary"} onClick={() => setAsking(true)}>
+          {last ? "Ask again" : "Send review request"}
+        </Button>
+      )}
+      {canEdit && ticket && (
+        <EmailReviewSheet open={asking} onClose={() => setAsking(false)} ticket={ticket} onSent={() => (setAsking(false), setVersion((v) => v + 1))} />
+      )}
+    </div>
   );
 }
 

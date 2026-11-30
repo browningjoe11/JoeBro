@@ -118,6 +118,16 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
             </>
           );
         }
+        if (e.data.type === "review_request") {
+          const r = e.data as { to?: string; subject?: string; auto?: boolean; method?: string };
+          return (
+            <>
+              {r.method === "manual" ? "marked a Google review request as sent from their own email" : r.auto ? "emailed a Google review request when the job was paid" : "emailed a Google review request"} to{" "}
+              <strong>{String(r.to ?? "the customer")}</strong>
+              {r.subject && <span className="timeline-quote">Subject: {r.subject}</span>}
+            </>
+          );
+        }
         if (e.data.type === "site_visit") {
           const v = e.data as { to?: string; subject?: string; visit_start?: string; method?: string };
           return (

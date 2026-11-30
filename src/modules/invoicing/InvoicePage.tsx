@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ModulePage } from "../../core/ModulePage";
 import { useCurrentUser } from "../../core/currentUser";
-import { useEmail, type InvoiceMailKind, type SentInvoiceEmail } from "../../core/email";
+import { useEmail, type InvoiceMailKind, type SentInvoiceEmail, type SentReviewRequest } from "../../core/email";
 import { logoAsPng, type DetailLevel } from "../../core/estimate";
 import {
   balanceOf,
@@ -24,12 +24,15 @@ import {
   type PaymentMethod,
 } from "../../core/invoice";
 import { useSettings } from "../../core/settings";
+import { useSignatures } from "../../core/signature";
 import { STAGE_LABELS, useTickets, type Ticket } from "../../core/tickets";
 import { Badge, Button, Section, SelectField, Sheet, TextAreaField, TextField } from "../../ui";
 import { formatMoney } from "../sales/format";
 import { formatDay, STATE_TONES } from "./format";
 import { EmailInvoiceSheet } from "./EmailInvoiceSheet";
 import { InvoiceSheet } from "./InvoiceSheet";
+import { EmailReviewSheet } from "./EmailReviewSheet";
+import { sendAutoReview, type AutoReviewOutcome } from "./reviewRequest";
 
 const sentAt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -41,7 +44,9 @@ export function InvoicePage() {
   const tickets = useTickets();
   const email = useEmail();
   const { company } = useSettings();
-  const { role, id: actorId } = useCurrentUser();
+  const signatures = useSignatures();
+  const user = useCurrentUser();
+  const { role, id: actorId } = user;
   const canEdit = canEditInvoices(role);
 
   const [invoice, setInvoice] = useState<Invoice | null | undefined>(undefined);
@@ -56,11 +61,17 @@ export function InvoicePage() {
   const [emailing, setEmailing] = useState<InvoiceMailKind | null>(null);
   const [mails, setMails] = useState<SentInvoiceEmail[]>([]);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
+  /** I5: the job was just paid in full and closed; what happened to the review request. */
+  const [closed, setClosed] = useState<{ ticketNumber: number; review: AutoReviewOutcome | "sending" } | null>(null);
+  const [asking, setAsking] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<Ticket | null> => {
     try {
       const inv = await invoices.get(Number(number));
-      if (!inv) return setInvoice(null);
+      if (!inv) {
+        setInvoice(null);
+        return null;
+      }
       const [pays, list, sent, others] = await Promise.all([
         invoices.payments(inv.id),
         tickets.list(),
@@ -70,14 +81,28 @@ export function InvoicePage() {
       setMails(sent);
       setSiblings(others);
       const summary = list.find((t) => t.id === inv.ticketId);
-      setTicket(summary ? await tickets.get(summary.number) : null);
+      const fresh = summary ? await tickets.get(summary.number) : null;
+      setTicket(fresh);
       setPayments(pays);
       setInvoice(inv);
       setLoadError(null);
+      return fresh;
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
+      return null;
     }
   }, [invoices, tickets, email, number]);
+
+  // I5: the payment that pays the job in full closes the ticket (the database moves it to Paid);
+  // then the customer gets the Google review request on its own.
+  async function afterPayment() {
+    const wasPaid = ticket?.stage === "paid";
+    const fresh = await load();
+    if (!fresh || wasPaid || fresh.stage !== "paid") return;
+    setClosed({ ticketNumber: fresh.number, review: "sending" });
+    const review = await sendAutoReview({ ticket: fresh, company, sender: { id: user.id, name: user.name, email: user.email ?? null }, email, signatures });
+    setClosed({ ticketNumber: fresh.number, review });
+  }
   useEffect(() => {
     void load();
   }, [load]);
@@ -184,11 +209,7 @@ export function InvoicePage() {
         {open && balance <= 0 && invoice.part && doc.paymentSchedule.length > 0 && (
           <span className="settings-help">This part is paid.</span>
         )}
-        {open && balance <= 0 && !invoice.part && ticket?.stage === "invoicing" && (
-          <span className="settings-help">
-            Paid in full. Move the ticket to {STAGE_LABELS.paid} from <Link to={`/tickets/${ticket.number}`}>the ticket screen</Link>.
-          </span>
-        )}
+        {open && balance <= 0 && ticket?.stage === "paid" && !closed && <span className="settings-help">The job is paid and the ticket is closed.</span>}
       </div>
 
       <div className="estdoc-toolbar estdoc-noprint">
@@ -222,6 +243,27 @@ export function InvoicePage() {
           <Button onClick={() => window.print()}>Print</Button>
         </div>
       </div>
+      {closed && (
+        <div className="settings-notice estdoc-noprint inv-closed" role="status" data-testid="job-closed">
+          <p>
+            <strong>Paid in full.</strong> Ticket <Link to={`/tickets/${closed.ticketNumber}`}>#{closed.ticketNumber}</Link> is closed as {STAGE_LABELS.paid}.
+          </p>
+          {closed.review === "sending" ? (
+            <p>Sending the customer a Google review request…</p>
+          ) : "sent" in closed.review ? (
+            <p>A Google review request is on its way to {closed.review.sent.to}. It's on the ticket's history.</p>
+          ) : (
+            <p>
+              No review request went out: {closed.review.skipped}{" "}
+              {canEdit && ticket && (
+                <Button size="sm" variant="secondary" onClick={() => setAsking(true)}>
+                  Send review request
+                </Button>
+              )}
+            </p>
+          )}
+        </div>
+      )}
       {sentNotice && (
         <p className="settings-notice estdoc-noprint" role="status">
           {sentNotice}
@@ -238,8 +280,8 @@ export function InvoicePage() {
       </div>
 
       <div className="estdoc-noprint">
-        <PaymentsSection invoice={invoice} payments={payments} canEdit={canEdit && open} actorId={actorId} onChanged={load} />
-        {canEdit && open && <DetailsSection invoice={invoice} onSaved={load} onVoid={() => setVoiding(true)} hasPayments={payments.length > 0} />}
+        <PaymentsSection invoice={invoice} payments={payments} canEdit={canEdit && open} actorId={actorId} onChanged={afterPayment} />
+        {canEdit && open && <DetailsSection invoice={invoice} onSaved={async () => void (await load())} onVoid={() => setVoiding(true)} hasPayments={payments.length > 0} />}
       </div>
       {ticket && canEdit && open && (
         <EmailInvoiceSheet
@@ -253,6 +295,18 @@ export function InvoicePage() {
             setEmailing(null);
             const what = m.kind === "reminder" ? `the reminder for invoice ${m.invoiceNumber}` : `invoice ${m.invoiceNumber}`;
             setSentNotice(m.method === "manual" ? `Marked ${what} as sent to ${m.to}. It's on the ticket's history.` : `${what[0].toUpperCase()}${what.slice(1)} is on its way to ${m.to}. It's on the ticket's history.`);
+            void load();
+          }}
+        />
+      )}
+      {ticket && canEdit && (
+        <EmailReviewSheet
+          open={asking}
+          onClose={() => setAsking(false)}
+          ticket={ticket}
+          onSent={(r: SentReviewRequest) => {
+            setAsking(false);
+            setClosed((c) => (c ? { ...c, review: { sent: r } } : c));
             void load();
           }}
         />
@@ -364,6 +418,7 @@ function PaymentsSection({ invoice, payments, canEdit, actorId, onChanged }: { i
             <Button type="submit" variant="primary" disabled={busy}>
               {busy ? "Recording…" : "Record payment"}
             </Button>
+            <p className="settings-help">The amount starts at the full balance. Once the whole job is paid, the ticket closes as Paid and the customer is asked for a Google review.</p>
           </div>
         </form>
       )}

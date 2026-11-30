@@ -39,3 +39,6 @@
   .inv-schedule-list li { grid-template-columns: 1fr auto; }
   .inv-schedule-state { grid-column: 1 / -1; justify-content: flex-start; }
 }
+.inv-closed { display: grid; gap: var(--sp-1); }
+.inv-closed p { margin: 0; }
+.inv-review { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }

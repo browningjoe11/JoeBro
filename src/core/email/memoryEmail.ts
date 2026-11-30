@@ -1,5 +1,8 @@
 import {
+  AlreadyAskedError,
   checkTemplate,
+  DEFAULT_REVIEW_BODY,
+  DEFAULT_REVIEW_SUBJECT,
   DEFAULT_ESTIMATE_BODY,
   DEFAULT_INVOICE_BODY,
   DEFAULT_INVOICE_SUBJECT,
@@ -14,6 +17,7 @@ import {
   type EmailTemplate,
   type SentEmail,
   type SentInvoiceEmail,
+  type SentReviewRequest,
   type SentVisitEmail,
 } from "./types";
 import { daysPastDue as daysBetween } from "./compose";
@@ -28,6 +32,10 @@ export interface MemoryEmailOptions {
   onVisitLogged?: (e: SentVisitEmail) => void | Promise<void>;
   /** Called after each logged invoice email (I2). */
   onInvoiceLogged?: (e: SentInvoiceEmail) => void | Promise<void>;
+  /** Called after each logged review request (I5). */
+  onReviewLogged?: (e: SentReviewRequest) => void | Promise<void>;
+  /** The ticket's stage: review requests only for paid jobs, as the database checks. */
+  stageOf?: (ticketId: string) => Promise<string | null>;
 }
 
 export const DEFAULT_TEMPLATE: EmailTemplate = {
@@ -74,12 +82,24 @@ export const DEFAULT_REMINDER_TEMPLATE: EmailTemplate = {
   active: true,
 };
 
+export const DEFAULT_REVIEW_TEMPLATE: EmailTemplate = {
+  id: "tpl-review-request",
+  kind: "review_request",
+  name: "Review request",
+  trade: null,
+  subject: DEFAULT_REVIEW_SUBJECT,
+  body: DEFAULT_REVIEW_BODY,
+  isDefault: true,
+  active: true,
+};
+
 /** Templates and sent emails kept in memory for preview mode and tests. Same rules as the database. */
 export function memoryEmail(opts: MemoryEmailOptions = {}) {
-  let templates: EmailTemplate[] = structuredClone(opts.templates ?? [DEFAULT_TEMPLATE, DEFAULT_VISIT_TEMPLATE, DEFAULT_INVOICE_TEMPLATE, DEFAULT_REMINDER_TEMPLATE]);
+  let templates: EmailTemplate[] = structuredClone(opts.templates ?? [DEFAULT_TEMPLATE, DEFAULT_VISIT_TEMPLATE, DEFAULT_INVOICE_TEMPLATE, DEFAULT_REMINDER_TEMPLATE, DEFAULT_REVIEW_TEMPLATE]);
   const sent: SentEmail[] = [];
   const visits: SentVisitEmail[] = [];
   const invoiceMails: SentInvoiceEmail[] = [];
+  const reviews: SentReviewRequest[] = [];
   const outbox: unknown[] = [];
   let n = 0;
   const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -111,6 +131,14 @@ export function memoryEmail(opts: MemoryEmailOptions = {}) {
     const row: SentInvoiceEmail = { ...e, kind, daysPastDue, id: `invoice-mail-${++n}`, sentAt: now.toISOString() };
     invoiceMails.unshift(row);
     await opts.onInvoiceLogged?.(row);
+    return structuredClone(row);
+  }
+  async function logReview(e: Omit<SentReviewRequest, "id" | "sentAt">): Promise<SentReviewRequest> {
+    if (!isEmail(e.to)) throw new Error("Enter the customer's email address.");
+    if (opts.stageOf && (await opts.stageOf(e.ticketId)) !== "paid") throw new Error("A review request can only go out once the job is paid.");
+    const row: SentReviewRequest = { ...e, id: `review-${++n}`, sentAt: new Date().toISOString() };
+    reviews.unshift(row);
+    await opts.onReviewLogged?.(row);
     return structuredClone(row);
   }
   const invoiceRow = (req: Pick<SentInvoiceEmail, "invoiceId" | "ticketId" | "invoiceNumber" | "amountDue" | "dueOn" | "to" | "subject"> & { kind?: SentInvoiceEmail["kind"] }) => ({
@@ -188,6 +216,22 @@ export function memoryEmail(opts: MemoryEmailOptions = {}) {
       await tick();
       return structuredClone(invoiceMails.filter((m) => m.invoiceId === invoiceId));
     },
+    async sendReview(req, actorId) {
+      await tick();
+      if (!opts.ready) throw new EmailNotReadyError();
+      if (req.auto && reviews.some((r) => r.ticketId === req.ticketId)) throw new AlreadyAskedError();
+      const row = await logReview({ ticketId: req.ticketId, to: req.to.trim(), subject: req.subject, auto: req.auto, method: "sent", sentBy: actorId });
+      outbox.push(structuredClone(req));
+      return row;
+    },
+    async logReviewManual(req, actorId) {
+      await tick();
+      return logReview({ ticketId: req.ticketId, to: req.to.trim(), subject: req.subject, auto: false, method: "manual", sentBy: actorId });
+    },
+    async reviewRequests(ticketId) {
+      await tick();
+      return structuredClone(reviews.filter((r) => r.ticketId === ticketId));
+    },
   };
-  return { backend, sent, visits, invoiceMails, outbox };
+  return { backend, sent, visits, invoiceMails, reviews, outbox };
 }

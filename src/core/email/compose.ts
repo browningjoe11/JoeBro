@@ -5,7 +5,7 @@
  */
 import type { EstimateDocument } from "../estimate/document";
 import type { CompanySettings } from "../settings/types";
-import { MERGE_FIELDS, type EmailTemplate, type InvoiceMergeValues, type ReminderMergeValues, type MergeField, type MergeKey, type MergeValues, type TemplateKind, type VisitMergeValues } from "./types";
+import { MERGE_FIELDS, type EmailTemplate, type InvoiceMergeValues, type ReminderMergeValues, type ReviewMergeValues, type MergeField, type MergeKey, type MergeValues, type TemplateKind, type VisitMergeValues } from "./types";
 
 /** The active template of this kind for this trade, else the kind's main (default) one. */
 export function pickTemplate(templates: EmailTemplate[], trade: string | null | undefined, kind: TemplateKind = "estimate"): EmailTemplate | null {
@@ -161,6 +161,27 @@ export function dueStatus(dueOn: string, today: string): string {
   if (late > 0) return `was due on ${longDayOf(dueOn)}, ${late === 1 ? "1 day" : `${late} days`} ago`;
   if (late === 0) return "is due today";
   return `is due on ${longDayOf(dueOn)}`;
+}
+
+export interface ReviewMergeSource {
+  ticket: { customer: string; site: string; title: string };
+  sender: { name: string };
+  company: Pick<CompanySettings, "name" | "phone" | "googleReviewUrl">;
+}
+
+/** Every merge field's value for a Google review request (I5). */
+export function reviewMergeValues({ ticket, sender, company }: ReviewMergeSource): ReviewMergeValues {
+  return {
+    customer_first_name: firstNameOf(ticket.customer),
+    customer_name: ticket.customer.trim(),
+    property: ticket.site.trim(),
+    job_title: ticket.title.trim(),
+    review_link: company.googleReviewUrl.trim(),
+    sender_first_name: firstNameOf(sender.name),
+    sender_name: sender.name.trim(),
+    company_name: company.name.trim(),
+    company_phone: company.phone.trim(),
+  };
 }
 
 /** Every merge field's value for a payment reminder (I3): the invoice's, plus how late it is today. */

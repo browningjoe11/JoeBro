@@ -25,8 +25,21 @@ export interface CompanySettings {
   invoiceTerms: string;
   /** Days from the invoice date to the due date (0 = due on receipt). */
   invoiceDueDays: number;
+  /** Link customers follow to leave a Google review (I5). Empty = not set up. */
+  googleReviewUrl: string;
+  /** Email the review request on its own when a job is paid in full. */
+  reviewRequestAuto: boolean;
   /** Module ids an admin switched off. */
   disabledModules: string[];
+}
+
+/** Same check as company_settings_google_review_url. Null when fine (empty is fine: not set up). */
+export function checkReviewUrl(url: string): string | null {
+  const u = url.trim();
+  if (!u) return null;
+  if (u.length > 500) return "Keep the review link under 500 characters.";
+  if (!/^https:\/\/\S+$/.test(u)) return "Paste the full review link, starting with https://";
+  return null;
 }
 
 export type ListName = "lead_source" | "trade";
@@ -107,6 +120,8 @@ export const DEFAULT_COMPANY: CompanySettings = {
   estimateValidDays: 30,
   invoiceTerms: DEFAULT_INVOICE_TERMS,
   invoiceDueDays: 14,
+  googleReviewUrl: "",
+  reviewRequestAuto: true,
   disabledModules: [],
 };
 

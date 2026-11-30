@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useSettings, type CompanySettings } from "../../core/settings";
+import { checkReviewUrl, useSettings, type CompanySettings } from "../../core/settings";
 import { Button, Section, TextAreaField, TextField } from "../../ui";
 import { logoFromFile } from "./logo";
 
-type TextKey = Exclude<keyof CompanySettings, "logoDataUrl" | "emailLogoUrl" | "disabledModules" | "estimateTerms" | "estimateValidDays" | "invoiceTerms" | "invoiceDueDays">;
+type TextKey = Exclude<keyof CompanySettings, "logoDataUrl" | "emailLogoUrl" | "disabledModules" | "estimateTerms" | "estimateValidDays" | "invoiceTerms" | "invoiceDueDays" | "googleReviewUrl" | "reviewRequestAuto">;
 
 export function CompanySection() {
   const { backend, company, loading, refresh } = useSettings();
@@ -29,6 +29,8 @@ export function CompanySection() {
     if (!Number.isInteger(draft.invoiceDueDays) || draft.invoiceDueDays < 0 || draft.invoiceDueDays > 120) {
       return setMessage({ tone: "bad", text: "Make invoices due in 0 to 120 days." });
     }
+    const badLink = checkReviewUrl(draft.googleReviewUrl);
+    if (badLink) return setMessage({ tone: "bad", text: badLink });
     setBusy(true);
     setMessage(null);
     try {
@@ -146,6 +148,23 @@ export function CompanySection() {
               onChange={(e) => setDraft({ ...draft, invoiceDueDays: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
               info="The due date on a new invoice is this many days after its date. 0 means due on receipt. You can change it on each invoice."
             />
+          </div>
+          <h3 className="settings-subhead">When a job is paid</h3>
+          <div className="settings-grid">
+            <TextField
+              label="Google review link"
+              type="url"
+              inputMode="url"
+              placeholder="https://g.page/r/…/review"
+              value={draft.googleReviewUrl}
+              onChange={(e) => setDraft({ ...draft, googleReviewUrl: e.target.value })}
+              error={checkReviewUrl(draft.googleReviewUrl) ?? undefined}
+              info="In your Google Business Profile, choose “Ask for reviews” (or “Get more reviews”) and copy the link. It goes in the review request as {{review_link}}."
+            />
+            <label className="est-check">
+              <input type="checkbox" checked={draft.reviewRequestAuto} onChange={(e) => setDraft({ ...draft, reviewRequestAuto: e.target.checked })} /> Email the customer a review request
+              on its own once their job is paid in full
+            </label>
           </div>
         </fieldset>
         <div className="settings-actions">

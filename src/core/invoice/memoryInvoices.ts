@@ -1,6 +1,7 @@
 import { toCents } from "../estimate/math";
 import type { Stage } from "../tickets/stages";
 import { milestoneReached } from "../estimate/schedule";
+import { jobPaidState } from "./paid";
 import { checkDueDate, checkPayment, checkVoidReason, balanceOf, paidTotal, type Invoice, type InvoiceBasis, type InvoicesBackend, type Payment } from "./types";
 
 export interface MemoryInvoicesOptions {
@@ -8,6 +9,8 @@ export interface MemoryInvoicesOptions {
   basis?: (ticketId: string) => Promise<InvoiceBasis | null>;
   /** The ticket's stage: only Invoicing tickets can be invoiced, as the database checks. */
   stageOf?: (ticketId: string) => Promise<Stage | null>;
+  /** Moves the ticket, as invoice_payments_settle_job does: the last payment closes the job, removing one reopens it. */
+  moveTicket?: (ticketId: string, to: Stage) => Promise<void>;
   /** Stands in for the timeline trigger. */
   onLogged?: (ticketId: string, data: Record<string, unknown>, actorId: string | null) => void;
 }
@@ -27,6 +30,14 @@ export function memoryInvoices(opts: MemoryInvoicesOptions = {}) {
     return i;
   };
   const log = (ticketId: string, data: Record<string, unknown>, actorId: string | null) => opts.onLogged?.(ticketId, data, actorId);
+  /** Same as the database trigger: Invoicing -> Paid once the job is paid in full, back when it no longer is. */
+  async function settle(ticketId: string, added: boolean) {
+    if (!opts.stageOf || !opts.moveTicket) return;
+    const stage = await opts.stageOf(ticketId);
+    const paid = jobPaidState(invoices.filter((i) => i.ticketId === ticketId).map(withPaid)).paid;
+    if (added && stage === "invoicing" && paid) await opts.moveTicket(ticketId, "paid");
+    if (!added && stage === "paid" && !paid) await opts.moveTicket(ticketId, "invoicing");
+  }
 
   const backend: InvoicesBackend = {
     async list(o = {}) {
@@ -120,6 +131,7 @@ export function memoryInvoices(opts: MemoryInvoicesOptions = {}) {
       payments.push(pay);
       const balance = balanceOf(withPaid(inv));
       log(inv.ticketId, { action: "payment", invoice: inv.id, number: inv.number, amount: pay.amount, method: pay.method, paid_on: pay.paidOn, balance }, actorId);
+      await settle(inv.ticketId, true);
       return { ...pay };
     },
     async removePayment(payment) {
@@ -129,6 +141,7 @@ export function memoryInvoices(opts: MemoryInvoicesOptions = {}) {
       const [gone] = payments.splice(at, 1);
       const inv = find(gone.invoiceId);
       log(inv.ticketId, { action: "payment_removed", invoice: inv.id, number: inv.number, amount: gone.amount, method: gone.method, paid_on: gone.paidOn, balance: (toCents(inv.total) - toCents(paidTotal(payments.filter((p) => p.invoiceId === inv.id)))) / 100 }, null);
+      await settle(inv.ticketId, false);
     },
   };
   return { backend };
