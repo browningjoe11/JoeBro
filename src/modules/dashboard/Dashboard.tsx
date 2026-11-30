@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ModulePage } from "../../core/ModulePage";
 import { useCurrentUser } from "../../core/currentUser";
+import { canEditInvoices, canReadInvoices, overdueInvoices, useInvoices, type Invoice } from "../../core/invoice";
 import type { Role } from "../../core/modules";
 import {
   countByStage,
@@ -20,6 +21,7 @@ import {
 } from "../../core/tickets";
 import { Badge, DataTable, InfoTip, Section, SelectField, usePersistentState, type Column } from "../../ui";
 import { formatDate, formatMoney, relativeDay, stageTone } from "../tickets/format";
+import { formatMoney as formatCents } from "../sales/format";
 import "./dashboard.css";
 
 /** Open pipeline stages shown as count tiles (paid is history, not work). */
@@ -27,7 +29,11 @@ const COUNT_STAGES = PIPELINE.filter((s) => s !== "paid");
 
 export function Dashboard() {
   const backend = useTickets();
+  const invoiceBackend = useInvoices();
   const user = useCurrentUser();
+  const seesInvoices = canReadInvoices(user.role);
+  const [invoices, setInvoices] = useState<Invoice[] | null>(null);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
   const [tickets, setTickets] = useState<TicketSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Admins can look at any team's list; everyone else sees their own.
@@ -44,6 +50,22 @@ export function Dashboard() {
       live = false;
     };
   }, [backend]);
+
+  // I3: overdue invoices are flagged for the roles that can see invoices.
+  useEffect(() => {
+    if (!seesInvoices) return;
+    let live = true;
+    invoiceBackend
+      .list()
+      .then((list) => live && (setInvoices(list), setInvoiceError(null)))
+      .catch((e: Error) => live && setInvoiceError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [invoiceBackend, seesInvoices]);
+  const lateInvoices = useMemo(() => overdueInvoices(invoices ?? []), [invoices]);
+  const lateTotal = lateInvoices.reduce((sum, l) => sum + Math.round(l.balance * 100), 0) / 100;
+  const customerOf = (ticketId: string) => tickets?.find((t) => t.id === ticketId)?.customer ?? "";
 
   const now = useMemo(() => new Date(), [tickets]);
   const waiting = useMemo(() => waitingOn(viewRole, tickets ?? [], now), [viewRole, tickets, now]);
@@ -141,7 +163,52 @@ export function Dashboard() {
               <span className="dash-stat-num">{tickets ? overdue : "–"}</span>
               <span>Overdue</span>
             </div>
+            {seesInvoices && (
+              <Link to="/invoicing" className={`dash-stat dash-stat--link${lateInvoices.length ? " dash-stat--bad" : ""}`}>
+                <span className="dash-stat-num" data-testid="overdue-invoice-count">
+                  {invoices ? lateInvoices.length : "–"}
+                </span>
+                <span>Overdue {lateInvoices.length === 1 ? "invoice" : "invoices"}{lateInvoices.length ? ` · ${formatCents(lateTotal)} owed` : ""}</span>
+              </Link>
+            )}
           </div>
+
+          {seesInvoices && (invoiceError || lateInvoices.length > 0) && (
+            <Section
+              title="Overdue invoices"
+              storageKey="dashboard.overdueInvoices"
+              summary={`${lateInvoices.length} · ${formatCents(lateTotal)}`}
+              info="Unpaid invoices past their due date, latest first. Send reminder opens a polite reminder draft with the balance and days past due; each one shows on the ticket's history."
+            >
+              {invoiceError ? (
+                <p className="settings-error" role="alert">
+                  Couldn't load invoices: {invoiceError}
+                </p>
+              ) : (
+                <ul className="late-invoices" aria-label="Overdue invoices">
+                  {lateInvoices.map(({ invoice, balance, daysLate }) => (
+                    <li key={invoice.id} className="late-invoice">
+                      <span className="late-invoice-what">
+                        <Link to={`/invoicing/${invoice.number}`} className="ticket-link">
+                          Invoice {invoice.number} · {invoice.title}
+                        </Link>
+                        <small>{customerOf(invoice.ticketId)}</small>
+                      </span>
+                      <Badge tone="bad">
+                        {daysLate} {daysLate === 1 ? "day" : "days"} late
+                      </Badge>
+                      <strong className="late-invoice-money">{formatCents(balance)}</strong>
+                      {canEditInvoices(user.role) && (
+                        <Link to={`/invoicing/${invoice.number}?remind=1`} className="btn btn--secondary btn--sm late-invoice-remind">
+                          Send reminder
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          )}
 
           <Section
             title="Next actions"

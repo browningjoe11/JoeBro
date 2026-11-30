@@ -6,7 +6,7 @@ const s = (v: unknown) => (typeof v === "string" ? v : "");
 const FUNCTION = "send-estimate-email";
 const VISIT_FUNCTION = "send-visit-email";
 const INVOICE_FUNCTION = "send-invoice-email";
-const INVOICE_COLUMNS = "id, invoice_id, ticket_id, invoice_number, amount_due, due_on, to_email, subject, method, sent_by, sent_at";
+const INVOICE_COLUMNS = "id, invoice_id, ticket_id, invoice_number, amount_due, due_on, to_email, subject, method, sent_by, sent_at, kind, days_past_due";
 const VISIT_COLUMNS = "id, ticket_id, event_id, visit_start, to_email, subject, method, sent_by, sent_at";
 const TEMPLATE_COLUMNS = "id, kind, name, trade, subject, body, is_default, active";
 const SENT_COLUMNS = "id, ticket_id, estimate_id, version, to_email, subject, total, method, sent_by, sent_at";
@@ -49,6 +49,8 @@ const toVisit = (r: Row): SentVisitEmail => ({
 
 const toInvoiceMail = (r: Row): SentInvoiceEmail => ({
   id: s(r.id),
+  kind: r.kind === "reminder" ? "reminder" : "invoice",
+  daysPastDue: r.days_past_due == null ? null : Number(r.days_past_due),
   invoiceId: s(r.invoice_id),
   ticketId: s(r.ticket_id),
   invoiceNumber: Number(r.invoice_number),
@@ -62,7 +64,7 @@ const toInvoiceMail = (r: Row): SentInvoiceEmail => ({
 });
 
 /** The edge function that sends (and answers the status of) each kind of email. */
-const functionFor = (kind?: TemplateKind) => (kind === "site_visit" ? VISIT_FUNCTION : kind === "invoice" ? INVOICE_FUNCTION : FUNCTION);
+const functionFor = (kind?: TemplateKind) => (kind === "site_visit" ? VISIT_FUNCTION : kind === "invoice" || kind === "invoice_reminder" ? INVOICE_FUNCTION : FUNCTION);
 
 function fail(error: { message: string } | null): void {
   if (!error) return;
@@ -71,6 +73,7 @@ function fail(error: { message: string } | null): void {
   if (/email_templates_default_live/.test(m)) throw new Error("The main template is for any job and can't be switched off.");
   if (/visit_emails_event_matches/.test(m)) throw new Error("That visit isn't on this ticket any more.");
   if (/(estimate|visit|invoice)_emails_to_shape/.test(m)) throw new Error("That doesn't look like an email address.");
+  if (/invoice_emails_reminder_balance/.test(m)) throw new Error("This invoice is paid in full, so there's nothing to remind them about.");
   if (/row-level security|permission denied/i.test(m)) throw new Error("Your role can't do that.");
   throw new Error(m);
 }
@@ -229,6 +232,7 @@ export function supabaseEmail(sb: SupabaseClient): EmailBackend {
     async sendInvoice(req) {
       const { data, error } = await sb.functions.invoke(INVOICE_FUNCTION, {
         body: {
+          kind: req.kind ?? "invoice",
           invoiceId: req.invoiceId,
           to: req.to,
           subject: req.subject,
@@ -250,6 +254,7 @@ export function supabaseEmail(sb: SupabaseClient): EmailBackend {
       const { data, error } = await sb
         .from("invoice_emails")
         .insert({
+          kind: req.kind ?? "invoice",
           invoice_id: req.invoiceId,
           ticket_id: req.ticketId,
           invoice_number: req.invoiceNumber,

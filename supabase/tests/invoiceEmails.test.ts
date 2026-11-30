@@ -156,3 +156,45 @@ describe("invoice_emails", () => {
     });
   });
 });
+
+// I3: payment reminders share the log, with kind 'reminder' and days past due worked out from the due date.
+describe("payment reminders (I3)", () => {
+  const remind = (tx: Transaction, inv: { id: string; number: number }, dueOn: string, amount = 1000) =>
+    tx.query<{ days_past_due: number }>(
+      "insert into invoice_emails (invoice_id, ticket_id, invoice_number, amount_due, due_on, to_email, subject, body, method, sent_by, kind, days_past_due) values ($1, $2, $3, $4, $5::date, 'pat@example.com', 'Reminder', 'Hi Pat', 'manual', $6, 'reminder', 999) returning days_past_due",
+      [inv.id, BATH, inv.number, amount, dueOn, USERS.admin],
+    );
+
+  it("adds a main reminder template with the balance and due status", async () => {
+    const r = await db.query<{ body: string }>("select body from email_templates where kind = 'invoice_reminder' and is_default");
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0].body).toMatch(/friendly reminder.*\{\{due_status\}\}.*\{\{amount_due\}\}/s);
+  });
+
+  it("works out the days past due itself and logs a 'reminded' timeline entry", async () => {
+    await as("admin", async (tx) => {
+      const inv = await makeInvoice(tx, "admin");
+      const today = (await tx.query<{ d: string }>("select ((now() at time zone 'America/New_York')::date)::text as d")).rows[0].d;
+      const ago = (n: number) => tx.query<{ d: string }>("select ($1::date - $2::int)::text as d", [today, n]).then((r) => r.rows[0].d);
+      expect((await remind(tx, inv, await ago(12))).rows[0].days_past_due).toBe(12);
+      expect((await remind(tx, inv, await ago(-3))).rows[0].days_past_due).toBe(0);
+      const ev = await tx.query<{ data: { action: string; days_past_due: number } }>(
+        "select data from ticket_events where ticket_id = $1 and kind = 'invoice' and data ->> 'action' = 'reminded' order by created_at",
+        [BATH],
+      );
+      expect(ev.rows.map((r) => r.data.days_past_due).sort((a, b) => a - b)).toEqual([0, 12]);
+      // The invoice email itself keeps no days past due.
+      await logEmail(tx, "admin", inv);
+      expect((await tx.query("select days_past_due from invoice_emails where kind = 'invoice'")).rows).toEqual([{ days_past_due: null }]);
+    });
+  });
+
+  it("refuses a reminder with nothing owed, and other roles", async () => {
+    await as("admin", async (tx) => {
+      const inv = await makeInvoice(tx, "admin");
+      await expect(refused(tx, () => remind(tx, inv, "2026-01-01", 0))).rejects.toThrow(/invoice_emails_reminder_balance/);
+      await become(tx, "sales");
+      await expect(refused(tx, () => remind(tx, inv, "2026-01-01"))).rejects.toThrow(/row-level security/);
+    });
+  });
+});

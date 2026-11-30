@@ -38,3 +38,18 @@
   .next-table { display: none; }
   .next-cards { display: grid; }
 }
+
+/* Overdue invoices (I3): a row per invoice on PC, wrapping into a card on phones. */
+.dash-stat--link { text-decoration: none; }
+.dash-stat--link:hover { border-color: var(--line-strong); }
+.dash-stat--link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.late-invoices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.late-invoice { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: var(--radius); background: var(--surface); }
+.late-invoice-what { display: grid; gap: 2px; min-width: 0; }
+.late-invoice-what small { color: var(--muted); font-size: var(--text-sm); }
+.late-invoice-money { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .late-invoice { grid-template-columns: 1fr auto; }
+  .late-invoice-what { grid-column: 1 / -1; }
+  .late-invoice-remind { grid-column: 1 / -1; justify-content: center; }
+}

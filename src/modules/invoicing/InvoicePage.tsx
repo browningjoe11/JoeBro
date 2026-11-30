@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ModulePage } from "../../core/ModulePage";
 import { useCurrentUser } from "../../core/currentUser";
-import { useEmail, type SentInvoiceEmail } from "../../core/email";
+import { useEmail, type InvoiceMailKind, type SentInvoiceEmail } from "../../core/email";
 import { logoAsPng, type DetailLevel } from "../../core/estimate";
 import {
   balanceOf,
@@ -51,7 +51,7 @@ export function InvoicePage() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);
-  const [emailing, setEmailing] = useState(false);
+  const [emailing, setEmailing] = useState<InvoiceMailKind | null>(null);
   const [mails, setMails] = useState<SentInvoiceEmail[]>([]);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
 
@@ -102,6 +102,16 @@ export function InvoicePage() {
     }
   }
 
+  // ?remind=1 (the dashboard's Send reminder) opens the reminder draft straight away, once.
+  const wantsReminder = params.get("remind") === "1";
+  useEffect(() => {
+    if (!wantsReminder || !invoice || !ticket) return;
+    const p = new URLSearchParams(params);
+    p.delete("remind");
+    setParams(p, { replace: true });
+    if (canEdit && invoice.status === "open" && balanceOf(invoice) > 0) setEmailing("reminder");
+  }, [wantsReminder, invoice, ticket, canEdit, params, setParams]);
+
   if (loadError) {
     return (
       <ModulePage title="Invoice" description="">
@@ -125,6 +135,10 @@ export function InvoicePage() {
   const state = invoiceState(invoice);
   const balance = balanceOf(invoice);
   const open = invoice.status === "open";
+  // I3: a reminder can go out for any open invoice with money still owed.
+  const canRemind = canEdit && open && !!ticket && balance > 0;
+  const invoiceMails = mails.filter((m) => m.kind !== "reminder");
+  const reminders = mails.filter((m) => m.kind === "reminder");
   return (
     <ModulePage title={`Invoice ${invoice.number}: ${invoice.title}`} description={ticket ? `${ticket.customer} · ticket #${ticket.number}` : "Customer invoice"}>
       <p className="back-link estdoc-noprint">
@@ -144,10 +158,17 @@ export function InvoicePage() {
             Balance <strong data-testid="balance">{formatMoney(balance)}</strong> of {formatMoney(invoice.total)} · due {formatDay(invoice.dueOn)}
           </span>
         )}
-        {mails[0] && (
+        {invoiceMails[0] && (
           <span className="settings-help" data-testid="last-emailed">
-            {mails[0].method === "manual" ? "Marked as sent" : "Emailed"} to {mails[0].to} on {sentAt.format(new Date(mails[0].sentAt))}
-            {mails.length > 1 ? ` (${mails.length} times in all)` : ""}
+            {invoiceMails[0].method === "manual" ? "Marked as sent" : "Emailed"} to {invoiceMails[0].to} on {sentAt.format(new Date(invoiceMails[0].sentAt))}
+            {invoiceMails.length > 1 ? ` (${invoiceMails.length} times in all)` : ""}
+          </span>
+        )}
+        {reminders[0] && (
+          <span className="settings-help" data-testid="last-reminder">
+            Last reminder {sentAt.format(new Date(reminders[0].sentAt))} to {reminders[0].to}
+            {reminders[0].daysPastDue ? `, ${reminders[0].daysPastDue} ${reminders[0].daysPastDue === 1 ? "day" : "days"} past due` : ""}
+            {reminders.length > 1 ? ` (${reminders.length} reminders in all)` : ""}
           </span>
         )}
         {open && balance <= 0 && ticket?.stage === "invoicing" && (
@@ -173,8 +194,13 @@ export function InvoicePage() {
         </SelectField>
         <div className="estdoc-actions">
           {canEdit && open && ticket && (
-            <Button variant="primary" onClick={() => (setSentNotice(null), setEmailing(true))}>
+            <Button variant={canRemind ? "secondary" : "primary"} onClick={() => (setSentNotice(null), setEmailing("invoice"))}>
               Email customer
+            </Button>
+          )}
+          {canRemind && (
+            <Button variant="primary" onClick={() => (setSentNotice(null), setEmailing("reminder"))}>
+              Send reminder
             </Button>
           )}
           <Button variant={canEdit && open && ticket ? "secondary" : "primary"} disabled={pdfBusy} onClick={() => void download()}>
@@ -204,14 +230,16 @@ export function InvoicePage() {
       </div>
       {ticket && canEdit && open && (
         <EmailInvoiceSheet
-          open={emailing}
-          onClose={() => setEmailing(false)}
+          open={emailing !== null}
+          kind={emailing ?? "invoice"}
+          onClose={() => setEmailing(null)}
           invoice={invoice}
           doc={doc}
           ticket={ticket}
           onSent={(m) => {
-            setEmailing(false);
-            setSentNotice(m.method === "manual" ? `Marked invoice ${m.invoiceNumber} as sent to ${m.to}. It's on the ticket's history.` : `Invoice ${m.invoiceNumber} is on its way to ${m.to}.`);
+            setEmailing(null);
+            const what = m.kind === "reminder" ? `the reminder for invoice ${m.invoiceNumber}` : `invoice ${m.invoiceNumber}`;
+            setSentNotice(m.method === "manual" ? `Marked ${what} as sent to ${m.to}. It's on the ticket's history.` : `${what[0].toUpperCase()}${what.slice(1)} is on its way to ${m.to}. It's on the ticket's history.`);
             void load();
           }}
         />

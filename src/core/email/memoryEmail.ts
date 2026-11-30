@@ -3,6 +3,8 @@ import {
   DEFAULT_ESTIMATE_BODY,
   DEFAULT_INVOICE_BODY,
   DEFAULT_INVOICE_SUBJECT,
+  DEFAULT_REMINDER_BODY,
+  DEFAULT_REMINDER_SUBJECT,
   DEFAULT_ESTIMATE_SUBJECT,
   DEFAULT_VISIT_BODY,
   DEFAULT_VISIT_SUBJECT,
@@ -14,6 +16,7 @@ import {
   type SentInvoiceEmail,
   type SentVisitEmail,
 } from "./types";
+import { daysPastDue as daysBetween } from "./compose";
 
 export interface MemoryEmailOptions {
   /** Pretend the email service is set up (tests); preview mode leaves it off. */
@@ -60,9 +63,20 @@ export const DEFAULT_INVOICE_TEMPLATE: EmailTemplate = {
   active: true,
 };
 
+export const DEFAULT_REMINDER_TEMPLATE: EmailTemplate = {
+  id: "tpl-invoice-reminder",
+  kind: "invoice_reminder",
+  name: "Payment reminder",
+  trade: null,
+  subject: DEFAULT_REMINDER_SUBJECT,
+  body: DEFAULT_REMINDER_BODY,
+  isDefault: true,
+  active: true,
+};
+
 /** Templates and sent emails kept in memory for preview mode and tests. Same rules as the database. */
 export function memoryEmail(opts: MemoryEmailOptions = {}) {
-  let templates: EmailTemplate[] = structuredClone(opts.templates ?? [DEFAULT_TEMPLATE, DEFAULT_VISIT_TEMPLATE, DEFAULT_INVOICE_TEMPLATE]);
+  let templates: EmailTemplate[] = structuredClone(opts.templates ?? [DEFAULT_TEMPLATE, DEFAULT_VISIT_TEMPLATE, DEFAULT_INVOICE_TEMPLATE, DEFAULT_REMINDER_TEMPLATE]);
   const sent: SentEmail[] = [];
   const visits: SentVisitEmail[] = [];
   const invoiceMails: SentInvoiceEmail[] = [];
@@ -86,14 +100,21 @@ export function memoryEmail(opts: MemoryEmailOptions = {}) {
     return structuredClone(row);
   }
 
-  async function logInvoice(e: Omit<SentInvoiceEmail, "id" | "sentAt">): Promise<SentInvoiceEmail> {
+  async function logInvoice(e: Omit<SentInvoiceEmail, "id" | "sentAt" | "kind" | "daysPastDue"> & { kind?: SentInvoiceEmail["kind"] }): Promise<SentInvoiceEmail> {
     if (!isEmail(e.to)) throw new Error("Enter the customer's email address.");
-    const row: SentInvoiceEmail = { ...e, id: `invoice-mail-${++n}`, sentAt: new Date().toISOString() };
+    const kind = e.kind ?? "invoice";
+    if (kind === "reminder" && !(e.amountDue > 0)) throw new Error("This invoice is paid in full, so there's nothing to remind them about.");
+    // Like the database: days past due from the due date, never from the sender.
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const daysPastDue = kind === "reminder" ? Math.max(0, daysBetween(e.dueOn, today)) : null;
+    const row: SentInvoiceEmail = { ...e, kind, daysPastDue, id: `invoice-mail-${++n}`, sentAt: now.toISOString() };
     invoiceMails.unshift(row);
     await opts.onInvoiceLogged?.(row);
     return structuredClone(row);
   }
-  const invoiceRow = (req: Pick<SentInvoiceEmail, "invoiceId" | "ticketId" | "invoiceNumber" | "amountDue" | "dueOn" | "to" | "subject">) => ({
+  const invoiceRow = (req: Pick<SentInvoiceEmail, "invoiceId" | "ticketId" | "invoiceNumber" | "amountDue" | "dueOn" | "to" | "subject"> & { kind?: SentInvoiceEmail["kind"] }) => ({
+    kind: req.kind ?? "invoice",
     invoiceId: req.invoiceId,
     ticketId: req.ticketId,
     invoiceNumber: req.invoiceNumber,

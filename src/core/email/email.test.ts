@@ -1,8 +1,8 @@
 import { buildEstimateDocument, calculateEstimate, EMPTY_LINES, type EstimateInput } from "../estimate";
 import { DEFAULT_COMPANY } from "../settings/types";
-import { DEFAULT_INVOICE_TEMPLATE, DEFAULT_TEMPLATE, memoryEmail } from "./memoryEmail";
-import { fillTemplate, firstNameOf, invoiceMergeValues, mergeValues, pickTemplate, renderEmailHtml, renderEmailText, SAMPLE_VALUES } from "./compose";
-import { DEFAULT_INVOICE_BODY, EmailNotReadyError, INVOICE_MERGE_FIELDS, mergeFieldsFor, type EmailTemplate } from "./types";
+import { DEFAULT_INVOICE_TEMPLATE, DEFAULT_REMINDER_TEMPLATE, DEFAULT_TEMPLATE, memoryEmail } from "./memoryEmail";
+import { daysPastDue, dueStatus, fillTemplate, firstNameOf, invoiceMergeValues, reminderMergeValues, mergeValues, pickTemplate, renderEmailHtml, renderEmailText, SAMPLE_VALUES } from "./compose";
+import { DEFAULT_INVOICE_BODY, DEFAULT_REMINDER_BODY, EmailNotReadyError, INVOICE_MERGE_FIELDS, REMINDER_MERGE_FIELDS, mergeFieldsFor, type EmailTemplate } from "./types";
 
 const company = { ...DEFAULT_COMPANY, phone: "(302) 555-0100" };
 const deckLines: EstimateInput = { ...EMPTY_LINES, labor: [{ id: "l1", name: "Carpenter", unit: "hr", quantity: 32, rate: 85 }] };
@@ -125,5 +125,46 @@ describe("invoice emails (I2)", () => {
     expect(invoiceMergeValues({ ...base, invoice: { ...base.invoice, notes: " Retiled the shower.\n\nNew vanity. " } }).work_done).toBe("Retiled the shower.\nNew vanity.");
     expect(pickTemplate([DEFAULT_TEMPLATE, DEFAULT_INVOICE_TEMPLATE], null, "invoice")?.id).toBe("tpl-invoice");
     expect(mergeFieldsFor("invoice")).toBe(INVOICE_MERGE_FIELDS);
+  });
+});
+
+describe("payment reminders (I3)", () => {
+  const source = {
+    invoice: { number: 1004, title: "Bathroom refresh", notes: "", total: 1500, balance: 1000, dueOn: "2026-12-13" },
+    ticket: { customer: "Pat Lee", site: "9 Elm St, Milford", scope: "Retile the shower." },
+    sender: { name: "Joe Browning" },
+    company: { name: "Joebros Contracting Services", phone: "(302) 555-0100" },
+  };
+
+  it("says how late it is, kindly", () => {
+    expect(daysPastDue("2026-12-13", "2026-12-25")).toBe(12);
+    expect(daysPastDue("2027-03-01", "2027-02-27")).toBe(-2);
+    expect(dueStatus("2026-12-13", "2026-12-25")).toBe("was due on December 13, 2026, 12 days ago");
+    expect(dueStatus("2026-12-13", "2026-12-14")).toBe("was due on December 13, 2026, 1 day ago");
+    expect(dueStatus("2026-12-13", "2026-12-13")).toBe("is due today");
+    expect(dueStatus("2026-12-13", "2026-12-01")).toBe("is due on December 13, 2026");
+  });
+
+  it("fills the reminder template with the balance and days past due", () => {
+    const v = reminderMergeValues({ ...source, today: "2026-12-25" });
+    expect(v).toMatchObject({ amount_due: "$1,000.00", days_past_due: "12", due_status: "was due on December 13, 2026, 12 days ago" });
+    expect(reminderMergeValues({ ...source, today: "2026-12-01" }).days_past_due).toBe("0");
+    const filled = fillTemplate(DEFAULT_REMINDER_BODY, v, REMINDER_MERGE_FIELDS);
+    expect(filled.text).toContain("friendly reminder that invoice 1004 was due on December 13, 2026, 12 days ago, and there is a balance of $1,000.00 left on it.");
+    expect(filled.blank).toEqual([]);
+    expect(filled.unknown).toEqual([]);
+    expect(mergeFieldsFor("invoice_reminder")).toBe(REMINDER_MERGE_FIELDS);
+    expect(pickTemplate([DEFAULT_INVOICE_TEMPLATE, DEFAULT_REMINDER_TEMPLATE], null, "invoice_reminder")?.id).toBe("tpl-invoice-reminder");
+  });
+
+  it("logs reminders with days past due and refuses one with nothing owed", async () => {
+    const { backend, invoiceMails } = memoryEmail();
+    const req = { kind: "reminder" as const, invoiceId: "i1", ticketId: "t1", invoiceNumber: 1004, amountDue: 1000, dueOn: "2000-01-01", to: "pat@example.com", subject: "Reminder", body: "Hi" };
+    const row = await backend.logInvoiceManual(req, null);
+    expect(row).toMatchObject({ kind: "reminder", method: "manual" });
+    expect(row.daysPastDue).toBeGreaterThan(9000);
+    await expect(backend.logInvoiceManual({ ...req, amountDue: 0 }, null)).rejects.toThrow(/paid in full/);
+    expect((await backend.logInvoiceManual({ ...req, kind: "invoice", amountDue: 0 }, null)).daysPastDue).toBeNull();
+    expect(invoiceMails).toHaveLength(2);
   });
 });

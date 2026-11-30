@@ -66,7 +66,7 @@ describe("Email an invoice", () => {
     expect(within(sheet).getByText(`Attached: Deck rebuild - Invoice ${inv.number}.pdf`)).toBeInTheDocument();
 
     await user.click(within(sheet).getByRole("button", { name: "Send invoice" }));
-    expect(await screen.findByText(`Invoice ${inv.number} is on its way to dana.whitfield@example.com.`)).toBeInTheDocument();
+    expect(await screen.findByText(`Invoice ${inv.number} is on its way to dana.whitfield@example.com. It's on the ticket's history.`)).toBeInTheDocument();
     expect(await screen.findByTestId("last-emailed")).toHaveTextContent("Emailed to dana.whitfield@example.com");
 
     expect(email.outbox).toHaveLength(1);

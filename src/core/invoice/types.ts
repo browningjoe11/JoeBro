@@ -213,6 +213,21 @@ export function invoiceState(invoice: Pick<Invoice, "total" | "paid" | "status" 
   return invoice.paid > 0 ? "partly_paid" : "open";
 }
 
+export interface OverdueInvoice {
+  invoice: Invoice;
+  balance: number;
+  /** Whole days since the due date, 1 or more. */
+  daysLate: number;
+}
+
+/** Open invoices with money owed whose due date has passed, latest first (I3: flagged on the dashboard). */
+export function overdueInvoices(list: readonly Invoice[], today: string = isoDate()): OverdueInvoice[] {
+  return list
+    .filter((i) => invoiceState(i, today) === "overdue")
+    .map((invoice) => ({ invoice, balance: balanceOf(invoice), daysLate: daysBetween(invoice.dueOn, today) }))
+    .sort((a, b) => b.daysLate - a.daysLate || a.invoice.number - b.invoice.number);
+}
+
 export const STATE_LABELS: Record<InvoiceState, string> = {
   void: "Void",
   paid: "Paid",
