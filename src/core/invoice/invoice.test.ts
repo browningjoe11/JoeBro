@@ -59,6 +59,7 @@ const invoiceOf = (lines = buildInvoiceLines(ESTIMATE, [upsell({}), upsell({ id:
   issuedOn: "2026-11-29",
   dueOn: "2026-12-13",
   total: invoiceMath(lines).total,
+  part: null,
   status: "open",
   voidReason: "",
   createdBy: null,

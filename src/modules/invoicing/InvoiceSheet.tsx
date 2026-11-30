@@ -41,6 +41,12 @@ export function InvoiceSheet({ doc, logoUrl }: { doc: InvoiceDocument; logoUrl: 
               <dt>Due</dt>
               <dd data-testid="invoice-due">{formatDocDate(doc.dueOn)}</dd>
             </div>
+            {doc.partName && (
+              <div>
+                <dt>Part</dt>
+                <dd data-testid="invoice-part">{doc.partName}</dd>
+              </div>
+            )}
             {doc.basis && (
               <div>
                 <dt>For</dt>
@@ -62,8 +68,8 @@ export function InvoiceSheet({ doc, logoUrl }: { doc: InvoiceDocument; logoUrl: 
       <h2 className="estdoc-title">{doc.title}</h2>
 
       {doc.scope.length > 0 && (
-        <section className="estdoc-scope" aria-label="Work done">
-          <p className="estdoc-label">Work done</p>
+        <section className="estdoc-scope" aria-label={doc.scopeLabel}>
+          <p className="estdoc-label">{doc.scopeLabel}</p>
           {doc.scope.map((p, i) => (
             <p key={i}>{p}</p>
           ))}
@@ -102,13 +108,37 @@ export function InvoiceSheet({ doc, logoUrl }: { doc: InvoiceDocument; logoUrl: 
             ))}
             <tr className="estdoc-total">
               <th scope="row" colSpan={2}>
-                Total
+                {doc.totalLabel ?? "Total"}
               </th>
               <td className="num" data-testid="invoice-total">
                 {formatMoney(doc.total)}
               </td>
             </tr>
           </tbody>
+          {doc.paymentSchedule.length > 0 && (
+            <tbody className="invdoc-schedule" data-testid="invoice-schedule">
+              <tr className="estdoc-sec">
+                <th scope="colgroup" colSpan={3}>
+                  Payment schedule
+                </th>
+              </tr>
+              {doc.paymentSchedule.map((r, i) => (
+                <tr key={i} className={r.current ? "invdoc-current" : "estdoc-sectotal"}>
+                  <td>{r.label}</td>
+                  <td className="estdoc-detail">{r.note}</td>
+                  <td className="num">{formatMoney(r.amount)}</td>
+                </tr>
+              ))}
+              <tr className="invdoc-due">
+                <th scope="row" colSpan={2}>
+                  This invoice
+                </th>
+                <td className="num" data-testid="invoice-amount">
+                  {formatMoney(doc.amount)}
+                </td>
+              </tr>
+            </tbody>
+          )}
           {!doc.isVoid && (
             <tbody className="invdoc-balance">
               {doc.payments.map((p, i) => (

@@ -1,7 +1,17 @@
 import { useState, type ReactNode } from "react";
 import {
+  checkSchedule,
   lineFromItem,
+  MAX_PARTS,
+  MILESTONES,
   newLineId,
+  newPart,
+  planSchedule,
+  SCHEDULE_PRESETS,
+  withRest,
+  type Milestone,
+  type PartKind,
+  type SchedulePart,
   type AdderLine,
   type EstimateInput,
   type EstimateResult,
@@ -340,6 +350,113 @@ export function MultipliersSection({ api }: { api: LinesApi }) {
         onPick={pick}
         onBlank={() => api.add("multipliers", { id: newLineId(), name: "", factor: 1.1, appliesTo: "total" })}
       />
+    </Section>
+  );
+}
+
+/**
+ * Payment schedule (I4): how the customer pays, for example a 30% deposit, 40% at start and the
+ * rest on completion. Each part becomes its own invoice when the job reaches its milestone. The
+ * last part is always the rest, so the parts add up exactly to the job total.
+ */
+export function ScheduleSection({ parts, total, onChange }: { parts: SchedulePart[]; total: number; onChange: (parts: SchedulePart[]) => void }) {
+  const planned = planSchedule(parts, total);
+  const problem = checkSchedule(parts, total);
+  const set = (next: SchedulePart[]) => onChange(next.length < 2 ? [] : withRest(next));
+  const patch = (id: string, p: Partial<SchedulePart>) => set(parts.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  return (
+    <Section
+      title="Payment schedule"
+      storageKey="estimate.schedule"
+      defaultOpen={parts.length > 0}
+      summary={parts.length ? `${parts.length} payments` : "In full on completion"}
+      info="Split the price into payments, like a deposit when the customer signs, a payment when work starts and the rest on completion. Each one becomes its own invoice when the job gets there. The last payment is always whatever is left, including onsite work, so the invoices add up exactly to the job total. The schedule prints on the customer's estimate."
+    >
+      {parts.length === 0 ? (
+        <>
+          <p className="est-empty">No schedule: the customer pays the whole amount on one invoice when the job is done.</p>
+          <div className="est-add-buttons">
+            {SCHEDULE_PRESETS.map((p) => (
+              <Button key={p.key} size="sm" variant="secondary" onClick={() => set(p.make())}>
+                {p.label}
+              </Button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="est-lines est-lines--schedule" role="list" aria-label="Payments">
+            <div className="est-head" aria-hidden="true">
+              <span>Payment</span>
+              <span>When</span>
+              <span>How much</span>
+              <span className="num">Amount</span>
+              <span />
+            </div>
+            {planned.map(({ part, index, isRest, amount }) => {
+              const n = part.label.trim() || `payment ${index + 1}`;
+              return (
+                <div className="est-line" role="listitem" key={part.id}>
+                  <Cell label="Payment" className="est-cell--name">
+                    <NameInput label={`Name of payment ${index + 1}`} value={part.label} onChange={(label) => patch(part.id, { label })} />
+                  </Cell>
+                  <Cell label="When">
+                    {isRest ? (
+                      <span className="est-fixed">On completion</span>
+                    ) : (
+                      <select aria-label={`When ${n} is billed`} value={part.milestone} onChange={(e) => patch(part.id, { milestone: e.target.value as Milestone })}>
+                        {MILESTONES.map((m) => (
+                          <option key={m.value} value={m.value}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Cell>
+                  <Cell label="How much">
+                    {isRest ? (
+                      <span className="est-fixed">The rest</span>
+                    ) : (
+                      <span className="est-split">
+                        <select aria-label={`Percent or amount for ${n}`} value={part.kind} onChange={(e) => patch(part.id, { kind: e.target.value as PartKind })}>
+                          <option value="percent">%</option>
+                          <option value="amount">$</option>
+                        </select>
+                        <NumInput
+                          label={part.kind === "percent" ? `Percent for ${n}` : `Amount for ${n}`}
+                          prefix={part.kind === "amount" ? "$" : undefined}
+                          suffix={part.kind === "percent" ? "%" : undefined}
+                          value={part.value}
+                          onChange={(value) => patch(part.id, { value })}
+                        />
+                      </span>
+                    )}
+                  </Cell>
+                  <Cell label="Amount" className="est-amount">
+                    <output aria-label={`Amount of ${n}`}>{formatMoney(amount)}</output>
+                  </Cell>
+                  <RemoveButton name={n} onClick={() => set(parts.filter((x) => x.id !== part.id))} />
+                </div>
+              );
+            })}
+          </div>
+          {problem && (
+            <p className="est-line-issue" role="alert">
+              {problem}
+            </p>
+          )}
+          <div className="est-add-buttons">
+            {parts.length < MAX_PARTS && (
+              <Button size="sm" variant="ghost" onClick={() => set([...parts.slice(0, -1), newPart(parts[parts.length - 2]), parts[parts.length - 1]])}>
+                Add a payment
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => onChange([])}>
+              Remove schedule
+            </Button>
+          </div>
+        </>
+      )}
     </Section>
   );
 }

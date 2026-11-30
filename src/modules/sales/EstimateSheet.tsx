@@ -105,6 +105,22 @@ export function EstimateSheet({ doc, logoUrl }: { doc: EstimateDocument; logoUrl
               </td>
             </tr>
           </tbody>
+          {(doc.paymentSchedule ?? []).length > 0 && (
+            <tbody className="invdoc-schedule" data-testid="doc-schedule">
+              <tr className="estdoc-sec">
+                <th scope="colgroup" colSpan={3}>
+                  Payment schedule
+                </th>
+              </tr>
+              {(doc.paymentSchedule ?? []).map((r, i) => (
+                <tr key={i} className="estdoc-sectotal">
+                  <td>{r.label}</td>
+                  <td className="estdoc-detail">{r.note}</td>
+                  <td className="num">{formatMoney(r.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          )}
         </table>
       </section>
 

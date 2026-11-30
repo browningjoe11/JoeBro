@@ -16,7 +16,7 @@ import { ModulePage } from "../../core/ModulePage";
 import { STAGE_LABELS, useTickets, type TicketSummary } from "../../core/tickets";
 import { Badge, Button, CheckChips, DataTable, Section, SelectField, Sheet, TextAreaField, TextField, type Column } from "../../ui";
 import { formatDateTime, formatMoney, formatSigned } from "./format";
-import { AddersSection, MaterialsSection, MultipliersSection, TimeSection, type LineKey, type LinesApi } from "./LineSections";
+import { AddersSection, MaterialsSection, MultipliersSection, ScheduleSection, TimeSection, type LineKey, type LinesApi } from "./LineSections";
 import { NumInput } from "./NumInput";
 
 type SaveState = { state: "saved" | "pending" | "saving" | "error"; error?: string };
@@ -291,6 +291,15 @@ export function EstimateBuilder() {
               </SelectField>
             </div>
           </Section>
+
+          <ScheduleSection
+            parts={draft.lines.schedule ?? []}
+            total={result.total}
+            onChange={(schedule) => changeLines((l) => {
+              const { schedule: _old, ...rest } = l;
+              return schedule.length ? { ...rest, schedule } : rest;
+            })}
+          />
 
           <Section
             title="Notes"

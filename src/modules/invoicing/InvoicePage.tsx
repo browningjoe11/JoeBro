@@ -46,6 +46,8 @@ export function InvoicePage() {
 
   const [invoice, setInvoice] = useState<Invoice | null | undefined>(undefined);
   const [payments, setPayments] = useState<Payment[]>([]);
+  /** The ticket's other invoices, for a part invoice's payment schedule (I4). */
+  const [siblings, setSiblings] = useState<Invoice[]>([]);
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -59,8 +61,14 @@ export function InvoicePage() {
     try {
       const inv = await invoices.get(Number(number));
       if (!inv) return setInvoice(null);
-      const [pays, list, sent] = await Promise.all([invoices.payments(inv.id), tickets.list(), email.invoiceEmails(inv.id).catch(() => [] as SentInvoiceEmail[])]);
+      const [pays, list, sent, others] = await Promise.all([
+        invoices.payments(inv.id),
+        tickets.list(),
+        email.invoiceEmails(inv.id).catch(() => [] as SentInvoiceEmail[]),
+        inv.part ? invoices.list({ ticketId: inv.ticketId }) : Promise.resolve([] as Invoice[]),
+      ]);
       setMails(sent);
+      setSiblings(others);
       const summary = list.find((t) => t.id === inv.ticketId);
       setTicket(summary ? await tickets.get(summary.number) : null);
       setPayments(pays);
@@ -84,9 +92,10 @@ export function InvoicePage() {
             ticket: ticket ? { number: ticket.number, customer: ticket.customer, site: ticket.site, phone: ticket.phone, email: ticket.email } : null,
             company,
             detail,
+            siblings,
           })
         : null,
-    [invoice, payments, ticket, company, detail],
+    [invoice, payments, ticket, company, detail, siblings],
   );
 
   async function download() {
@@ -153,6 +162,7 @@ export function InvoicePage() {
 
       <div className="inv-status estdoc-noprint">
         <Badge tone={STATE_TONES[state]}>{STATE_LABELS[state]}</Badge>
+        {doc.partName && <span data-testid="part-name">{doc.partName}</span>}
         {open && (
           <span>
             Balance <strong data-testid="balance">{formatMoney(balance)}</strong> of {formatMoney(invoice.total)} · due {formatDay(invoice.dueOn)}
@@ -171,7 +181,10 @@ export function InvoicePage() {
             {reminders.length > 1 ? ` (${reminders.length} reminders in all)` : ""}
           </span>
         )}
-        {open && balance <= 0 && ticket?.stage === "invoicing" && (
+        {open && balance <= 0 && invoice.part && doc.paymentSchedule.length > 0 && (
+          <span className="settings-help">This part is paid.</span>
+        )}
+        {open && balance <= 0 && !invoice.part && ticket?.stage === "invoicing" && (
           <span className="settings-help">
             Paid in full. Move the ticket to {STAGE_LABELS.paid} from <Link to={`/tickets/${ticket.number}`}>the ticket screen</Link>.
           </span>

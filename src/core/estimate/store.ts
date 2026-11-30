@@ -5,6 +5,7 @@
  */
 import { NO_TAX, ROUND_TO_CENT, type EstimateInput, type RoundDirection } from "./math";
 import type { AppliesTo } from "../pricebook/types";
+import { normalizeSchedule } from "./schedule";
 
 /** What the builder edits and saves. */
 export interface EstimateDraft {
@@ -79,6 +80,7 @@ export function normalizeLines(raw: unknown): EstimateInput {
   const tax = obj(r.tax);
   const taxable = obj(tax.taxable);
   const rounding = obj(r.rounding);
+  const schedule = normalizeSchedule(r.schedule);
   return {
     labor: arr(r.labor).map((l) => ({ id: id(l.id), name: str(l.name), unit: str(l.unit, "hr"), quantity: n(l.quantity, 0), rate: n(l.rate, 0) })),
     materials: arr(r.materials).map((m) => ({
@@ -96,6 +98,7 @@ export function normalizeLines(raw: unknown): EstimateInput {
       taxable: { labor: taxable.labor === true, materials: taxable.materials === true, adders: taxable.adders === true },
     },
     rounding: { increment: n(rounding.increment, 0.01), direction: direction(rounding.direction) },
+    ...(schedule.length ? { schedule } : {}),
   };
 }
 

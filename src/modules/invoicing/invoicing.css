@@ -20,3 +20,22 @@
 @media (max-width: 600px) {
   .inv-payments th:nth-child(3), .inv-payments td:nth-child(3) { display: none; }
 }
+
+/* Payment schedules (I4) */
+.inv-part-name { color: var(--muted); }
+.inv-schedule { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.inv-schedule-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.inv-schedule-list li { display: grid; grid-template-columns: minmax(180px, 1fr) auto minmax(220px, auto); align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-2) 0; border-top: 1px solid var(--line); }
+.inv-schedule-list li:first-child { border-top: 0; }
+.inv-schedule-main { display: grid; gap: 2px; }
+.inv-schedule-main small { color: var(--muted); font-size: var(--text-sm); }
+.inv-schedule-list .inv-amount { font-variant-numeric: tabular-nums; text-align: right; }
+.inv-schedule-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+.inv-schedule-sum { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); margin: 0; padding: var(--sp-3) var(--sp-4); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.inv-schedule-sum div { display: grid; gap: 2px; }
+.inv-schedule-sum dt { color: var(--muted); font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.inv-schedule-sum dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .inv-schedule-list li { grid-template-columns: 1fr auto; }
+  .inv-schedule-state { grid-column: 1 / -1; justify-content: flex-start; }
+}

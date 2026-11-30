@@ -11,6 +11,7 @@ export async function createInvoiceFor(
 ): Promise<Invoice> {
   const basis = await deps.invoices.basis(ticketId);
   if (!basis) throw new Error("This ticket has no estimate to bill from. Add one in Sales first.");
+  if ((basis.lines.schedule ?? []).length >= 2) throw new Error("This estimate has a payment schedule, so it's billed part by part.");
   const { upsells } = await deps.upsells.list(ticketId);
   const approved = upsells.filter((u) => u.status === "approved");
   const lines = buildInvoiceLines(basis.lines, approved);
