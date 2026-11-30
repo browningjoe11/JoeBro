@@ -76,13 +76,21 @@ export interface PdfVariant {
   /** "BILL TO" */
   forLabel: string;
   /** Rows after the total, e.g. payments and the balance due. */
-  after: { label: string; amount: string; strong?: boolean }[];
+  after: { label: string; amount: string; strong?: boolean; detail?: string; heading?: boolean }[];
   /** Customer signature lines at the end (estimates have them). */
   signature: boolean;
   /** Footer and file title, e.g. "Invoice 1001". */
   footer: string;
   /** Big note under the heading, e.g. "VOID". */
   stamp?: string;
+}
+
+/** The estimate's payment schedule (I4) as rows under the total. */
+function scheduleAfter(doc: EstimateDocument): PdfVariant["after"] {
+  const rows = doc.paymentSchedule ?? [];
+  if (!rows.length) return [];
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  return [{ label: "Payment schedule", amount: "", heading: true }, ...rows.map((r) => ({ label: r.label, detail: r.note, amount: money.format(r.amount) }))];
 }
 
 /** Builds the PDF and resolves to its bytes as a Blob. */
@@ -256,8 +264,19 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
   y += 2;
   rule(y - 8, ACCENT, 1.25);
   y += 10;
-  row("Total", "", fmt(doc.total), { bold: true, size: 14, color: ACCENT });
-  for (const a of v?.after ?? []) row(a.label, "", a.amount, a.strong ? { bold: true, size: 12, color: ACCENT } : { color: MUTED });
+  row(doc.totalLabel ?? "Total", "", fmt(doc.total), { bold: true, size: 14, color: ACCENT });
+  const after: PdfVariant["after"] = v?.after ?? scheduleAfter(doc);
+  for (const a of after) {
+    if (a.heading) {
+      y += 6;
+      ensure(30);
+      font(8, "bold", MUTED);
+      pdf.text(pdfSafe(a.label.toUpperCase()), M, y);
+      y += 14;
+      continue;
+    }
+    row(a.label, a.detail ?? "", a.amount, a.strong ? { bold: true, size: 12, color: ACCENT } : { color: MUTED });
+  }
   y += 10;
 
   // ---------- terms and acceptance ----------

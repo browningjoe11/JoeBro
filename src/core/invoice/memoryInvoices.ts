@@ -1,5 +1,6 @@
 import { toCents } from "../estimate/math";
 import type { Stage } from "../tickets/stages";
+import { milestoneReached } from "../estimate/schedule";
 import { checkDueDate, checkPayment, checkVoidReason, balanceOf, paidTotal, type Invoice, type InvoiceBasis, type InvoicesBackend, type Payment } from "./types";
 
 export interface MemoryInvoicesOptions {
@@ -47,13 +48,23 @@ export function memoryInvoices(opts: MemoryInvoicesOptions = {}) {
     },
     async create(input, actorId) {
       await tick();
-      if (opts.stageOf && (await opts.stageOf(input.ticketId)) !== "invoicing") throw new Error("Only a ticket in Invoicing can be invoiced.");
+      const part = input.part ?? null;
+      if (opts.stageOf) {
+        const stage = await opts.stageOf(input.ticketId);
+        if (!part && stage !== "invoicing") throw new Error("Only a ticket in Invoicing can be invoiced.");
+        if (part && (!stage || !milestoneReached(part.milestone, stage))) throw new Error(`This part can't be billed yet: the job hasn't reached its milestone.`);
+      }
+      const openOnTicket = invoices.filter((i) => i.ticketId === input.ticketId && i.status === "open");
+      if (part && openOnTicket.some((i) => i.part?.key === part.key)) throw new Error("That part already has an open invoice.");
+      if (part && openOnTicket.some((i) => !i.part)) throw new Error("This job already has an invoice for the whole amount.");
+      if (!part && openOnTicket.some((i) => i.part)) throw new Error("This job is billed by parts of its payment schedule.");
       if (!input.title.trim()) throw new Error("The invoice needs a title.");
       const due = checkDueDate(input.dueOn, input.issuedOn);
       if (due) throw new Error(due);
       if (!(input.total >= 0)) throw new Error("The total can't be below zero.");
       const inv: Omit<Invoice, "paid"> = {
         ...structuredClone(input),
+        part,
         id: nextId("inv"),
         number: nextNumber++,
         status: "open",
@@ -62,7 +73,7 @@ export function memoryInvoices(opts: MemoryInvoicesOptions = {}) {
         createdAt: new Date().toISOString(),
       };
       invoices.push(inv);
-      log(inv.ticketId, { action: "created", invoice: inv.id, number: inv.number, total: inv.total, due_on: inv.dueOn }, actorId);
+      log(inv.ticketId, { action: "created", invoice: inv.id, number: inv.number, total: inv.total, due_on: inv.dueOn, ...(part ? { part: part.label } : {}) }, actorId);
       return withPaid(inv);
     },
     async update(id, patch) {

@@ -8,6 +8,7 @@
  */
 import type { CompanySettings } from "../settings/types";
 import { calculateEstimate, toCents, type EstimateInput, type EstimateResult } from "./math";
+import { milestoneShort, partTerms, planSchedule } from "./schedule";
 
 /** "summary": one row per part (labor, materials, additional items). "itemized": every line. */
 export type DetailLevel = "summary" | "itemized";
@@ -34,6 +35,17 @@ export interface DocTotalRow {
   amount: number;
   /** "part": a summary row (labor, materials...). "subtotal" restates the itemized sections above it. */
   kind: "part" | "subtotal" | "adjust" | "tax";
+}
+
+/** One part of the payment schedule (I4), printed under the total. */
+export interface ScheduleRow {
+  /** "Deposit (30%)" */
+  label: string;
+  /** "on signing", "invoice 1001, paid", "this invoice"... */
+  note: string;
+  amount: number;
+  /** The part this invoice bills. */
+  current?: boolean;
 }
 
 export interface DocParty {
@@ -67,6 +79,21 @@ export interface EstimateDocument {
   terms: string[];
   /** Numbers left out because they were blank or made no sense (see EstimateResult.issues). */
   issueCount: number;
+  /** "Total" unless set ("Job total" on a part invoice). */
+  totalLabel?: string;
+  /** How the customer pays (I4); empty or missing = in full. Not part of the rows that add up to the total. */
+  paymentSchedule?: ScheduleRow[];
+}
+
+/** The estimate's payment schedule as printed rows, or [] when it has none. */
+export function scheduleRows(lines: EstimateInput, total: number): ScheduleRow[] {
+  const parts = lines.schedule ?? [];
+  if (parts.length < 2) return [];
+  return planSchedule(parts, total).map((p) => ({
+    label: `${p.part.label.trim() || `Part ${p.index + 1}`} (${partTerms(p.part, p.isRest)})`,
+    note: milestoneShort(p.part.milestone),
+    amount: p.amount,
+  }));
 }
 
 export interface DocumentInput {
@@ -170,6 +197,7 @@ export function buildEstimateDocument(input: DocumentInput, result: EstimateResu
     total: result.total,
     terms: paragraphs(company.estimateTerms),
     issueCount: result.issues.length,
+    paymentSchedule: scheduleRows(lines, result.total),
   };
 }
 

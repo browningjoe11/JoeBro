@@ -6,8 +6,9 @@
  * payments and the balance. Every number comes from `calculateEstimate` via `invoiceMath`,
  * and the rows above the total add up to it exactly (`documentSumCents`).
  */
-import { buildEstimateDocument, type DetailLevel, type DocRow, type DocTotalRow, type EstimateDocument } from "../estimate/document";
+import { buildEstimateDocument, type DetailLevel, type DocRow, type DocTotalRow, type EstimateDocument, type ScheduleRow } from "../estimate/document";
 import { toCents } from "../estimate/math";
+import { milestoneShort, partTerms, planSchedule } from "../estimate/schedule";
 import type { CompanySettings } from "../settings/types";
 import { balanceOf, hasOnsite, invoiceMath, methodLabel, type Invoice, type Payment } from "./types";
 
@@ -24,6 +25,14 @@ export interface InvoiceDocument extends EstimateDocument {
   payments: { date: string; label: string; amount: number }[];
   isVoid: boolean;
   voidReason: string;
+  /** What this invoice bills: the total, or one part of the schedule. */
+  amount: number;
+  /** "Work done", or "Scope of work" on a part billed before the job is finished. */
+  scopeLabel: string;
+  /** Set on a part invoice: the whole schedule, this part marked current. */
+  paymentSchedule: ScheduleRow[];
+  /** "Deposit (part 1 of 3)", or "" on a whole-job invoice. */
+  partName: string;
 }
 
 export interface InvoiceDocumentInput {
@@ -32,6 +41,8 @@ export interface InvoiceDocumentInput {
   ticket: { number: number; customer: string; site: string; phone?: string; email?: string } | null;
   company: CompanySettings;
   detail: DetailLevel;
+  /** The ticket's other invoices, so a part invoice can show what's been billed and paid. */
+  siblings?: readonly Invoice[];
 }
 
 /** "2027-05-03" as an ISO time at noon, so formatDocDate never slips to the day before. */
@@ -98,6 +109,26 @@ export function buildInvoiceDocument(input: InvoiceDocumentInput): InvoiceDocume
   }
 
   const paid = invoice.status === "void" ? 0 : invoice.paid;
+  const part = invoice.part;
+  const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+  let paymentSchedule: ScheduleRow[] = [];
+  const parts = lines.estimate.schedule ?? [];
+  if (part && parts.length >= 2) {
+    const others = (input.siblings ?? []).filter((i) => i.status === "open" && i.part && i.id !== invoice.id);
+    const fixed = new Map<string, number>(others.map((i) => [i.part!.key, i.total]));
+    fixed.set(part.key, invoice.total);
+    paymentSchedule = planSchedule(parts, math.estimate.total, math.total, fixed).map((p) => {
+      const other = others.find((i) => i.part!.key === p.part.id);
+      const current = p.part.id === part.key;
+      const note = current
+        ? "this invoice"
+        : other
+          ? `invoice ${other.number}${balanceOf(other) <= 0 ? ", paid" : other.paid > 0 ? `, ${money(balanceOf(other))} left` : ""}`
+          : milestoneShort(p.part.milestone);
+      return { label: `${p.part.label.trim() || `Part ${p.index + 1}`} (${partTerms(p.part, p.isRest)})`, note, amount: p.amount, current };
+    });
+  }
+  const amount = part ? invoice.total : math.total;
   return {
     ...base,
     title: invoice.title.trim() || "Invoice",
@@ -117,7 +148,12 @@ export function buildInvoiceDocument(input: InvoiceDocumentInput): InvoiceDocume
       .filter(Boolean),
     issueCount: math.issueCount,
     paid,
-    balance: balanceOf({ ...invoice, total: math.total, paid }),
+    balance: balanceOf({ ...invoice, total: amount, paid }),
+    amount,
+    totalLabel: part ? "Job total" : "Total",
+    scopeLabel: part && part.milestone !== "completion" ? "Scope of work" : "Work done",
+    paymentSchedule,
+    partName: part ? `${part.label} (part ${part.index} of ${part.count})` : "",
     payments:
       invoice.status === "void"
         ? []

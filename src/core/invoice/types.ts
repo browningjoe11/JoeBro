@@ -7,6 +7,7 @@ import { calculateEstimate, NO_TAX, ROUND_TO_CENT, toCents, type EstimateInput, 
 import { normalizeLines } from "../estimate/store";
 import type { TicketUpsell } from "../upsells/types";
 import type { Role } from "../modules";
+import type { Milestone } from "../estimate/schedule";
 
 export interface InvoiceLines {
   /** The estimate as signed (or the newest version), with its multipliers, tax and rounding. */
@@ -41,6 +42,21 @@ export interface Payment {
   createdAt: string;
 }
 
+/** Which part of a payment schedule (I4) an invoice bills. Null on a whole-job invoice. */
+export interface InvoicePart {
+  /** The schedule part's id. */
+  key: string;
+  /** 1-based. */
+  index: number;
+  count: number;
+  label: string;
+  milestone: Milestone;
+  /** "30%", "$2,000.00" or "the rest". */
+  terms: string;
+  /** The job total when this part was billed. */
+  jobTotal: number;
+}
+
 export interface Invoice {
   id: string;
   /** 1001, 1002... */
@@ -59,6 +75,8 @@ export interface Invoice {
   /** YYYY-MM-DD */
   dueOn: string;
   total: number;
+  /** Set when the invoice bills one part of a payment schedule. */
+  part: InvoicePart | null;
   status: InvoiceStatus;
   voidReason: string;
   createdBy: string | null;
@@ -88,6 +106,7 @@ export interface NewInvoice {
   issuedOn: string;
   dueOn: string;
   total: number;
+  part?: InvoicePart | null;
 }
 
 export interface NewPayment {
@@ -167,7 +186,7 @@ export const hasOnsite = (lines: InvoiceLines) => lines.onsite.labor.length + li
 /** Reads saved JSON back into invoice lines. */
 export function normalizeInvoiceLines(raw: unknown): InvoiceLines {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const onsite = normalizeLines(r.onsite);
+  const { schedule: _ignored, ...onsite } = normalizeLines(r.onsite);
   return { estimate: normalizeLines(r.estimate), onsite: { ...onsite, multipliers: [], rounding: ROUND_TO_CENT } };
 }
 
@@ -236,8 +255,28 @@ export const STATE_LABELS: Record<InvoiceState, string> = {
   open: "Unpaid",
 };
 
-/** The invoice that counts for a ticket: the newest one not voided. */
-export const openInvoice = (list: readonly Invoice[]) => list.find((i) => i.status === "open") ?? null;
+/** The whole-job invoice that counts for a ticket: the newest one not voided. Part invoices (I4) don't count. */
+export const openInvoice = (list: readonly Invoice[]) => list.find((i) => i.status === "open" && !i.part) ?? null;
+
+/** Reads a saved invoice part back. */
+export function normalizePart(raw: unknown): InvoicePart | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
+  if (typeof r.key !== "string" || !r.key) return null;
+  return {
+    key: r.key,
+    index: n(r.index),
+    count: n(r.count),
+    label: typeof r.label === "string" ? r.label : "",
+    milestone: r.milestone === "signed" || r.milestone === "start" ? r.milestone : "completion",
+    terms: typeof r.terms === "string" ? r.terms : "",
+    jobTotal: n(r.job_total ?? r.jobTotal),
+  };
+}
+
+/** The part as saved in invoices.part. */
+export const partForSaving = (p: InvoicePart) => ({ key: p.key, index: p.index, count: p.count, label: p.label, milestone: p.milestone, terms: p.terms, job_total: p.jobTotal });
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

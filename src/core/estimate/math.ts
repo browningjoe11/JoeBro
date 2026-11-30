@@ -16,6 +16,7 @@
  *   6. Rounding of the final total (to the cent by default, or to the dollar, $5, $10...).
  */
 import type { AppliesTo, PriceItem } from "../pricebook/types";
+import type { SchedulePart } from "./schedule";
 
 export interface LaborLine {
   id: string;
@@ -79,6 +80,8 @@ export interface EstimateInput {
   multipliers: MultiplierLine[];
   tax?: TaxSettings;
   rounding?: RoundingSettings;
+  /** How the customer pays (I4). Not used by the math; see schedule.ts. Missing = in full on completion. */
+  schedule?: SchedulePart[];
 }
 
 export const NO_TAX: TaxSettings = { ratePct: 0, taxable: { labor: false, materials: false, adders: false } };

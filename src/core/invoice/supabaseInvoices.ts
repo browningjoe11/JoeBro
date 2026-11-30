@@ -1,12 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeLines } from "../estimate/store";
-import { normalizeInvoiceLines, paidTotal, type Invoice, type InvoiceBasis, type InvoicesBackend, type Payment, type PaymentMethod } from "./types";
+import { normalizeInvoiceLines, normalizePart, paidTotal, partForSaving, type Invoice, type InvoiceBasis, type InvoicesBackend, type Payment, type PaymentMethod } from "./types";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
 const COLUMNS =
-  "id, number, ticket_id, estimate_id, estimate_version, title, lines, upsell_ids, notes, issued_on, due_on, total, status, void_reason, created_by, created_at, invoice_payments(amount)";
+  "id, number, ticket_id, estimate_id, estimate_version, title, lines, upsell_ids, notes, issued_on, due_on, total, part, status, void_reason, created_by, created_at, invoice_payments(amount)";
 
 function fail(error: { message: string } | null): void {
   if (!error) return;
@@ -27,6 +27,7 @@ const toInvoice = (r: Row): Invoice => ({
   issuedOn: s(r.issued_on),
   dueOn: s(r.due_on),
   total: num(r.total),
+  part: normalizePart(r.part),
   status: r.status === "void" ? "void" : "open",
   voidReason: s(r.void_reason),
   createdBy: (r.created_by as string | null) ?? null,
@@ -89,6 +90,7 @@ export function supabaseInvoices(sb: SupabaseClient): InvoicesBackend {
           issued_on: input.issuedOn,
           due_on: input.dueOn,
           total: input.total,
+          part: input.part ? partForSaving(input.part) : null,
           created_by: actorId,
         })
         .select(COLUMNS)
