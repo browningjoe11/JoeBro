@@ -5,7 +5,7 @@
  */
 import type { EstimateDocument } from "../estimate/document";
 import type { CompanySettings } from "../settings/types";
-import { MERGE_FIELDS, type EmailTemplate, type InvoiceMergeValues, type MergeField, type MergeKey, type MergeValues, type TemplateKind, type VisitMergeValues } from "./types";
+import { MERGE_FIELDS, type EmailTemplate, type InvoiceMergeValues, type ReminderMergeValues, type MergeField, type MergeKey, type MergeValues, type TemplateKind, type VisitMergeValues } from "./types";
 
 /** The active template of this kind for this trade, else the kind's main (default) one. */
 export function pickTemplate(templates: EmailTemplate[], trade: string | null | undefined, kind: TemplateKind = "estimate"): EmailTemplate | null {
@@ -142,6 +142,33 @@ export function invoiceMergeValues({ invoice, ticket, sender, company }: Invoice
     sender_name: sender.name.trim(),
     company_name: company.name.trim(),
     company_phone: company.phone.trim(),
+  };
+}
+
+/** Whole days from the due date to today (both YYYY-MM-DD); negative before it's due. */
+export function daysPastDue(dueOn: string, today: string): number {
+  const day = (d: string) => {
+    const [y, m, dd] = d.split("-").map(Number);
+    return Date.UTC(y, m - 1, dd) / 86_400_000;
+  };
+  const n = Math.round(day(today) - day(dueOn));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** "was due on December 13, 2026, 12 days ago", "is due today", "is due on December 13, 2026". */
+export function dueStatus(dueOn: string, today: string): string {
+  const late = daysPastDue(dueOn, today);
+  if (late > 0) return `was due on ${longDayOf(dueOn)}, ${late === 1 ? "1 day" : `${late} days`} ago`;
+  if (late === 0) return "is due today";
+  return `is due on ${longDayOf(dueOn)}`;
+}
+
+/** Every merge field's value for a payment reminder (I3): the invoice's, plus how late it is today. */
+export function reminderMergeValues(source: InvoiceMergeSource & { today: string }): ReminderMergeValues {
+  return {
+    ...invoiceMergeValues(source),
+    due_status: dueStatus(source.invoice.dueOn, source.today),
+    days_past_due: String(Math.max(0, daysPastDue(source.invoice.dueOn, source.today))),
   };
 }
 

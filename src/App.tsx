@@ -212,7 +212,11 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
           mem.logEmail(e.ticketId, { type: "site_visit", to: e.to, subject: e.subject, visit_start: e.visitStart, method: e.method }, e.sentBy);
         },
         onInvoiceLogged: (e) => {
-          mem.logInvoice(e.ticketId, { action: "emailed", invoice: e.invoiceId, number: e.invoiceNumber, amount_due: e.amountDue, due_on: e.dueOn, to: e.to, subject: e.subject, method: e.method }, e.sentBy);
+          mem.logInvoice(
+            e.ticketId,
+            { action: e.kind === "reminder" ? "reminded" : "emailed", invoice: e.invoiceId, number: e.invoiceNumber, amount_due: e.amountDue, due_on: e.dueOn, days_past_due: e.daysPastDue, to: e.to, subject: e.subject, method: e.method },
+            e.sentBy,
+          );
         },
       }).backend,
       notices: memoryNotices({

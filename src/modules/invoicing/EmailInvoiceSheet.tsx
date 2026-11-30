@@ -6,6 +6,8 @@ import {
   fillTemplate,
   INVOICE_MERGE_FIELDS,
   invoiceMergeValues,
+  REMINDER_MERGE_FIELDS,
+  reminderMergeValues,
   isEmail,
   mailtoHref,
   pickTemplate,
@@ -14,10 +16,12 @@ import {
   useEmail,
   type EmailStatus,
   type EmailTemplate,
+  type InvoiceMailKind,
+  type MergeField,
   type SentInvoiceEmail,
 } from "../../core/email";
 import { logoAsPng } from "../../core/estimate";
-import { balanceOf, downloadInvoicePdf, invoiceFileName, invoicePdf, type Invoice, type InvoiceDocument } from "../../core/invoice";
+import { balanceOf, downloadInvoicePdf, isoDate, invoiceFileName, invoicePdf, type Invoice, type InvoiceDocument } from "../../core/invoice";
 import { SendingFrom } from "../../core/mailbox";
 import { useSettings } from "../../core/settings";
 import { renderSignatureHtml, renderSignatureText, useSignatures, type EmailSignature } from "../../core/signature";
@@ -35,9 +39,13 @@ interface Props {
   onSent: (e: SentInvoiceEmail) => void;
   /** Makes the PDF to attach. Tests pass a stub; the app builds the real PDF. */
   makePdf?: (doc: InvoiceDocument) => Promise<PdfAttachment>;
+  /** "reminder" makes it a payment reminder (I3) from the reminder template. Defaults to the invoice email (I2). */
+  kind?: InvoiceMailKind;
+  /** YYYY-MM-DD for the days past due; tests pin it. */
+  today?: string;
 }
 
-const BLANK_LABEL = Object.fromEntries(INVOICE_MERGE_FIELDS.map((f) => [f.key, f.label])) as Record<string, string>;
+const BLANK_LABEL = Object.fromEntries(REMINDER_MERGE_FIELDS.map((f) => [f.key, f.label])) as Record<string, string>;
 
 /**
  * The invoice email (I2): a draft filled in from the invoice template for this customer and
@@ -45,7 +53,10 @@ const BLANK_LABEL = Object.fromEntries(INVOICE_MERGE_FIELDS.map((f) => [f.key, f
  * attached. Same path as estimate emails: sent through the app once email is set up, otherwise
  * opened in the person's own email app and marked as sent, so it still shows on the ticket.
  */
-export function EmailInvoiceSheet({ open, onClose, invoice, doc, ticket, onSent, makePdf }: Props) {
+export function EmailInvoiceSheet({ open, onClose, invoice, doc, ticket, onSent, makePdf, kind = "invoice", today }: Props) {
+  const reminder = kind === "reminder";
+  const templateKind = reminder ? "invoice_reminder" : "invoice";
+  const FIELDS: readonly MergeField[] = reminder ? REMINDER_MERGE_FIELDS : INVOICE_MERGE_FIELDS;
   const email = useEmail();
   const signatures = useSignatures();
   const user = useCurrentUser();
@@ -71,9 +82,9 @@ export function EmailInvoiceSheet({ open, onClose, invoice, doc, ticket, onSent,
     setOpened(false);
     (async () => {
       try {
-        const [ts, st, sig] = await Promise.all([email.templates(), email.status("invoice"), user.id ? signatures.get(user.id) : Promise.resolve(null)]);
+        const [ts, st, sig] = await Promise.all([email.templates(), email.status(templateKind), user.id ? signatures.get(user.id) : Promise.resolve(null)]);
         if (!live) return;
-        setTemplates(ts.filter((t) => t.kind === "invoice"));
+        setTemplates(ts.filter((t) => t.kind === templateKind));
         setStatus(st);
         setSignature(sig);
       } catch (e) {
@@ -83,33 +94,33 @@ export function EmailInvoiceSheet({ open, onClose, invoice, doc, ticket, onSent,
     return () => {
       live = false;
     };
-  }, [open, email, signatures, user.id]);
+  }, [open, email, signatures, user.id, templateKind]);
 
   const balance = balanceOf(invoice);
   const senderName = signature?.fullName.trim() || user.name;
-  const values = useMemo(
-    () =>
-      invoiceMergeValues({
-        invoice: { number: invoice.number, title: invoice.title, notes: invoice.notes, total: invoice.total, balance, dueOn: invoice.dueOn },
-        ticket: { customer: ticket.customer, site: ticket.site, scope: ticket.scope },
-        sender: { name: senderName },
-        company,
-      }),
-    [invoice.number, invoice.title, invoice.notes, invoice.total, invoice.dueOn, balance, ticket, senderName, company],
-  );
+  const day = today ?? isoDate();
+  const values: Record<string, string> = useMemo(() => {
+    const source = {
+      invoice: { number: invoice.number, title: invoice.title, notes: invoice.notes, total: invoice.total, balance, dueOn: invoice.dueOn },
+      ticket: { customer: ticket.customer, site: ticket.site, scope: ticket.scope },
+      sender: { name: senderName },
+      company,
+    };
+    return reminder ? reminderMergeValues({ ...source, today: day }) : invoiceMergeValues(source);
+  }, [invoice.number, invoice.title, invoice.notes, invoice.total, invoice.dueOn, balance, ticket, senderName, company, reminder, day]);
 
-  const chosen = templates ? (templates.find((t) => t.id === templateId) ?? pickTemplate(templates, ticket.trade, "invoice")) : null;
+  const chosen = templates ? (templates.find((t) => t.id === templateId) ?? pickTemplate(templates, ticket.trade, templateKind)) : null;
   useEffect(() => {
     if (!open || !chosen) return;
     setTemplateId(chosen.id);
-    setSubject(fillTemplate(chosen.subject, values, INVOICE_MERGE_FIELDS).text);
-    setBody(fillTemplate(chosen.body, values, INVOICE_MERGE_FIELDS).text);
+    setSubject(fillTemplate(chosen.subject, values, FIELDS).text);
+    setBody(fillTemplate(chosen.body, values, FIELDS).text);
     setTo(ticket.email);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, chosen?.id, values]);
 
   const blanks = chosen
-    ? [...new Set([...fillTemplate(chosen.subject, values, INVOICE_MERGE_FIELDS).blank, ...fillTemplate(chosen.body, values, INVOICE_MERGE_FIELDS).blank])]
+    ? [...new Set([...fillTemplate(chosen.subject, values, FIELDS).blank, ...fillTemplate(chosen.body, values, FIELDS).blank])]
     : [];
   const sigHtml = signature ? renderSignatureHtml(signature, company, { logoUrl: company.emailLogoUrl }) : null;
   const sigText = signature ? renderSignatureText(signature, company) : `${senderName}\n${company.name}`;
@@ -123,6 +134,7 @@ export function EmailInvoiceSheet({ open, onClose, invoice, doc, ticket, onSent,
   const buildPdf = makePdf ?? (async (d: InvoiceDocument) => ({ filename: invoiceFileName(d), base64: await blobToBase64(await invoicePdf(d, { logo: await logoAsPng(company.logoDataUrl) })) }));
 
   const base = () => ({
+    kind,
     invoiceId: invoice.id,
     ticketId: invoice.ticketId,
     invoiceNumber: invoice.number,
@@ -198,13 +210,13 @@ export function EmailInvoiceSheet({ open, onClose, invoice, doc, ticket, onSent,
     <>
       <Button onClick={onClose}>Not now</Button>
       <Button variant="primary" disabled={!canSend || status === null} onClick={() => void send()}>
-        {busy ? "Sending…" : "Send invoice"}
+        {busy ? "Sending…" : reminder ? "Send reminder" : "Send invoice"}
       </Button>
     </>
   );
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Email invoice ${invoice.number} to ${ticket.customer}`} footer={footer}>
+    <Sheet open={open} onClose={onClose} title={reminder ? `Payment reminder for invoice ${invoice.number} to ${ticket.customer}` : `Email invoice ${invoice.number} to ${ticket.customer}`} footer={footer}>
       {loadError ? (
         <p className="settings-error" role="alert">
           Couldn't load the email templates: {loadError}
@@ -213,11 +225,16 @@ export function EmailInvoiceSheet({ open, onClose, invoice, doc, ticket, onSent,
         <p className="settings-help">Loading…</p>
       ) : !chosen ? (
         <p className="settings-error" role="alert">
-          There's no invoice email template yet. An admin can add one in Settings, under Email templates.
+          There's no {reminder ? "payment reminder" : "invoice email"} template yet. An admin can add one in Settings, under Email templates.
         </p>
       ) : (
         <div className="email-compose">
           <SendingFrom status={status} />
+          {reminder && (
+            <p className="settings-help" data-testid="reminder-facts">
+              Balance {values.amount_due} · invoice {invoice.number} {values.due_status}.
+            </p>
+          )}
           {notReady && (
             <div className="email-notice" role="status">
               <strong>Sending from the app isn't switched on yet.</strong> Open this draft in your own email app (the invoice PDF downloads so you can attach it), send it

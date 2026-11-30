@@ -1,13 +1,14 @@
 /** Email templates and estimate emails (S6). */
 
 /** What an email template is for. Each kind has its own main template and merge fields. */
-export type TemplateKind = "estimate" | "site_visit" | "day_notice" | "invoice";
+export type TemplateKind = "estimate" | "site_visit" | "day_notice" | "invoice" | "invoice_reminder";
 
 export const TEMPLATE_KIND_LABELS: Record<TemplateKind, string> = {
   estimate: "Estimate",
   site_visit: "Site visit confirmation",
   day_notice: "Day notice",
   invoice: "Invoice",
+  invoice_reminder: "Payment reminder",
 };
 
 /** One editable email template (table email_templates). */
@@ -98,8 +99,23 @@ export const INVOICE_MERGE_FIELDS = [
   { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
 ] as const;
 
+/** The fields a payment reminder (I3) template can use: the invoice's, plus how late it is. */
+export const REMINDER_MERGE_FIELDS = [
+  ...INVOICE_MERGE_FIELDS,
+  { key: "due_status", label: "When it was due (\"was due on December 13, 2026, 12 days ago\")", sample: "was due on December 13, 2026, 12 days ago" },
+  { key: "days_past_due", label: "Days past due (0 when not due yet)", sample: "12" },
+] as const;
+
 export function mergeFieldsFor(kind: TemplateKind): readonly MergeField[] {
-  return kind === "site_visit" ? VISIT_MERGE_FIELDS : kind === "day_notice" ? DAY_NOTICE_FIELDS : kind === "invoice" ? INVOICE_MERGE_FIELDS : MERGE_FIELDS;
+  return kind === "site_visit"
+    ? VISIT_MERGE_FIELDS
+    : kind === "day_notice"
+      ? DAY_NOTICE_FIELDS
+      : kind === "invoice"
+        ? INVOICE_MERGE_FIELDS
+        : kind === "invoice_reminder"
+          ? REMINDER_MERGE_FIELDS
+          : MERGE_FIELDS;
 }
 
 export type MergeKey = (typeof MERGE_FIELDS)[number]["key"];
@@ -108,6 +124,11 @@ export type VisitMergeKey = (typeof VISIT_MERGE_FIELDS)[number]["key"];
 export type VisitMergeValues = Record<VisitMergeKey, string>;
 export type InvoiceMergeKey = (typeof INVOICE_MERGE_FIELDS)[number]["key"];
 export type InvoiceMergeValues = Record<InvoiceMergeKey, string>;
+export type ReminderMergeKey = (typeof REMINDER_MERGE_FIELDS)[number]["key"];
+export type ReminderMergeValues = Record<ReminderMergeKey, string>;
+
+/** An invoice email (I2) or a payment reminder (I3); both go in the invoice email log. */
+export type InvoiceMailKind = "invoice" | "reminder";
 
 /** A filled-in email, ready to review and send. */
 export interface EstimateEmail {
@@ -205,6 +226,8 @@ export interface SentVisitEmail {
 
 /** An invoice email, ready to send (I2). The server reads the number, amount due and due date from the invoice. */
 export interface SendInvoiceRequest {
+  /** "reminder" for a payment reminder (I3). Defaults to the invoice email. */
+  kind?: InvoiceMailKind;
   invoiceId: string;
   ticketId: string;
   invoiceNumber: number;
@@ -227,6 +250,9 @@ export interface SendInvoiceRequest {
 /** One line of the invoice email log (table invoice_emails). */
 export interface SentInvoiceEmail {
   id: string;
+  kind: InvoiceMailKind;
+  /** Reminders only: days past due when it went out (worked out by the database), 0 when not due yet. */
+  daysPastDue: number | null;
   invoiceId: string;
   ticketId: string;
   invoiceNumber: number;
@@ -260,8 +286,8 @@ export interface EmailBackend {
   /** Sends an invoice with its PDF and logs it (I2). Throws EmailNotReadyError when the service isn't set up. */
   sendInvoice(req: SendInvoiceRequest, actorId: string | null): Promise<SentInvoiceEmail>;
   /** Logs an invoice email the person sent from their own email app. */
-  logInvoiceManual(req: Pick<SendInvoiceRequest, "invoiceId" | "ticketId" | "invoiceNumber" | "amountDue" | "dueOn" | "to" | "subject" | "body">, actorId: string | null): Promise<SentInvoiceEmail>;
-  /** Emails of one invoice, newest first. */
+  logInvoiceManual(req: Pick<SendInvoiceRequest, "kind" | "invoiceId" | "ticketId" | "invoiceNumber" | "amountDue" | "dueOn" | "to" | "subject" | "body">, actorId: string | null): Promise<SentInvoiceEmail>;
+  /** Emails and reminders of one invoice, newest first. */
   invoiceEmails(invoiceId: string): Promise<SentInvoiceEmail[]>;
 }
 
@@ -310,4 +336,14 @@ export const DEFAULT_INVOICE_BODY = [
   "Your invoice {{invoice_number}} is attached as a PDF. The amount due is {{amount_due}}, due by {{due_date}}.",
   "If you have any questions about the invoice or the work, just reply to this email or call us at {{company_phone}}.",
   "Thanks again for your business,\n{{sender_first_name}}",
+].join("\n\n");
+
+/** Same wording as the reminder row in migration 20261130090000. */
+export const DEFAULT_REMINDER_SUBJECT = "Reminder: invoice {{invoice_number}} from {{company_name}}";
+export const DEFAULT_REMINDER_BODY = [
+  "Hi {{customer_first_name}},",
+  "I hope you're enjoying your {{job_title}} at {{property}}. This is a friendly reminder that invoice {{invoice_number}} {{due_status}}, and there is a balance of {{amount_due}} left on it.",
+  "I've attached the invoice again as a PDF for easy reference. If you've already sent payment, thank you, and please ignore this note.",
+  "If you have any questions, or if something isn't right, just reply to this email or call us at {{company_phone}}. We're happy to help.",
+  "Thank you,\n{{sender_first_name}}",
 ].join("\n\n");

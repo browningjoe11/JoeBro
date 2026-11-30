@@ -1,4 +1,7 @@
-// Supabase Edge Function: send-invoice-email (roadmap chunk I2)
+// Supabase Edge Function: send-invoice-email (roadmap chunks I2 and I3)
+//
+// kind "reminder" (I3) sends a payment reminder for an unpaid invoice the same
+// way; the database works out its days past due.
 //
 // Sends a customer their invoice (I1) as a PDF with the amount due and the
 // due date, and logs it in invoice_emails, which adds it to the ticket's
@@ -19,7 +22,7 @@
 import { callerFrom, cors } from "../_shared/http.ts";
 import { EMAIL, MailError, noteMailbox, routeFor, sendMail, statusOf } from "../_shared/mailer.ts";
 
-const COLUMNS = "id, invoice_id, ticket_id, invoice_number, amount_due, due_on, to_email, subject, method, sent_by, sent_at";
+const COLUMNS = "id, invoice_id, ticket_id, invoice_number, amount_due, due_on, to_email, subject, method, sent_by, sent_at, kind, days_past_due";
 
 Deno.serve(async (req) => {
   const headers = { ...cors(req.headers.get("Origin")), "Content-Type": "application/json" };
@@ -38,6 +41,7 @@ Deno.serve(async (req) => {
 
   type Body = {
     invoiceId?: string;
+    kind?: "invoice" | "reminder";
     to?: string; subject?: string; body?: string; html?: string; text?: string;
     replyTo?: string | null; fromName?: string; bcc?: string | null;
     pdf?: { filename?: string; base64?: string } | null;
@@ -65,6 +69,8 @@ Deno.serve(async (req) => {
   if (inv.status !== "open") return reply(409, { error: "This invoice is void, so it can't be sent." });
   const paidCents = ((inv.invoice_payments ?? []) as { amount: number | string }[]).reduce((c, p) => c + Math.round(Number(p.amount) * 100), 0);
   const amountDue = Math.max(0, Math.round(Number(inv.total) * 100) - paidCents) / 100;
+  const kind = b.kind === "reminder" ? "reminder" : "invoice";
+  if (kind === "reminder" && amountDue <= 0) return reply(409, { error: "This invoice is paid in full, so there's nothing to remind them about." });
 
   const bcc = b.bcc && EMAIL.test(b.bcc.trim()) && b.bcc.trim().toLowerCase() !== to.toLowerCase() ? [b.bcc.trim()] : [];
   const fallbackName = `Invoice ${inv.number}.pdf`;
@@ -99,6 +105,7 @@ Deno.serve(async (req) => {
       to_email: to,
       subject,
       body: b.body ?? b.text,
+      kind,
       method: "sent",
       provider_id: sent.id,
       sent_by: userId,

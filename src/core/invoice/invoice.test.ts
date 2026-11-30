@@ -13,6 +13,7 @@ import {
   invoiceMath,
   invoiceState,
   memoryInvoices,
+  overdueInvoices,
   type Invoice,
 } from ".";
 import { documentSumCents } from "../estimate/document";
@@ -137,6 +138,22 @@ describe("rules", () => {
     expect(invoiceState({ ...inv, paid: 500 }, "2027-01-01")).toBe("paid");
     expect(invoiceState({ ...inv, status: "void" })).toBe("void");
     expect(balanceOf({ total: 0.3, paid: 0.1, status: "open" })).toBe(0.2);
+  });
+
+  it("lists overdue invoices with money owed, latest first (I3)", () => {
+    const base = { total: 500, paid: 0, status: "open" as const, dueOn: "2026-12-13" };
+    const list = [
+      { ...base, id: "a", number: 1001 },
+      { ...base, id: "b", number: 1002, dueOn: "2026-12-01", paid: 200 },
+      { ...base, id: "c", number: 1003, paid: 500 },
+      { ...base, id: "d", number: 1004, status: "void" as const },
+      { ...base, id: "e", number: 1005, dueOn: "2026-12-20" },
+    ] as unknown as Invoice[];
+    expect(overdueInvoices(list, "2026-12-15").map((o) => [o.invoice.number, o.daysLate, o.balance])).toEqual([
+      [1002, 14, 300],
+      [1001, 2, 500],
+    ]);
+    expect(overdueInvoices(list, "2026-12-13")).toHaveLength(1);
   });
 
   it("checks payments and dates", () => {

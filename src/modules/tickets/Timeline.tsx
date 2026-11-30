@@ -226,6 +226,21 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
               </>
             );
           }
+          case "reminded": {
+            const m = d as { amount_due?: number; due_on?: string; days_past_due?: number; to?: string; subject?: string; method?: string };
+            const late = Number(m.days_past_due) || 0;
+            return (
+              <>
+                {m.method === "manual" ? `marked a payment reminder for invoice${no} as sent from their own email` : `sent a payment reminder for invoice${no}`} to{" "}
+                <strong>{String(m.to ?? "the customer")}</strong>
+                <span className="timeline-quote">
+                  {money(m.amount_due) ? `${money(m.amount_due)} owed` : "Balance owed"}
+                  {late > 0 ? ` · ${late} ${late === 1 ? "day" : "days"} past due` : m.due_on ? ` · due ${formatDay(m.due_on)}` : ""}
+                  {m.subject ? ` · ${m.subject}` : ""}
+                </span>
+              </>
+            );
+          }
           case "payment_removed":
             return (
               <>
