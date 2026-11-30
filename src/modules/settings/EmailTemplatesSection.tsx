@@ -66,7 +66,7 @@ export function EmailTemplatesSection() {
               <div>
                 <strong>{t.name}</strong>
                 <span className="tpl-meta">
-                  <Badge tone={t.kind === "site_visit" ? "brand" : t.kind === "invoice" || t.kind === "invoice_reminder" ? "good" : "neutral"}>{TEMPLATE_KIND_LABELS[t.kind]}</Badge>
+                  <Badge tone={t.kind === "site_visit" ? "brand" : t.kind === "invoice" || t.kind === "invoice_reminder" || t.kind === "review_request" ? "good" : "neutral"}>{TEMPLATE_KIND_LABELS[t.kind]}</Badge>
                   {t.isDefault ? <Badge tone="info">Main</Badge> : t.trade ? <Badge>{t.trade}</Badge> : <Badge>Any job</Badge>}
                   {!t.active && <Badge>Switched off</Badge>}
                 </span>

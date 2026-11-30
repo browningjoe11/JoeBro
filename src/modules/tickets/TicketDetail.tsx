@@ -205,7 +205,7 @@ export function TicketDetail() {
 
       <TicketEstimates ticketId={t.id} ticketNumber={t.number} />
 
-      <TicketInvoices ticketId={t.id} stage={t.stage} />
+      <TicketInvoices ticketId={t.id} stage={t.stage} ticket={t} />
 
       <TicketPhotosSection ticketId={t.id} />
 

@@ -89,6 +89,7 @@ export const DEFAULT_TRANSITIONS: readonly Transition[] = [
   { from: "review", to: "onsite", label: "Send back to tech" },
   { from: "review", to: "invoicing", label: "Approve for invoicing" },
   { from: "invoicing", to: "paid", label: "Mark paid" },
+  { from: "paid", to: "invoicing", label: "Reopen billing" },
   { from: "lost", to: "lead", label: "Reopen" },
   ...ALL_STAGES.filter((s) => s !== "paid" && s !== "lost").map((s) => ({
     from: s,

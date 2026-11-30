@@ -1,11 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail, type SentInvoiceEmail, type SentVisitEmail, type TemplateKind } from "./types";
+import { AlreadyAskedError, checkTemplate, EmailNotReadyError, type EmailBackend, type EmailTemplate, type SentEmail, type SentInvoiceEmail, type SentReviewRequest, type SentVisitEmail, type TemplateKind } from "./types";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const FUNCTION = "send-estimate-email";
 const VISIT_FUNCTION = "send-visit-email";
 const INVOICE_FUNCTION = "send-invoice-email";
+const REVIEW_FUNCTION = "send-review-request";
+const REVIEW_COLUMNS = "id, ticket_id, to_email, subject, auto, method, sent_by, sent_at";
 const INVOICE_COLUMNS = "id, invoice_id, ticket_id, invoice_number, amount_due, due_on, to_email, subject, method, sent_by, sent_at, kind, days_past_due";
 const VISIT_COLUMNS = "id, ticket_id, event_id, visit_start, to_email, subject, method, sent_by, sent_at";
 const TEMPLATE_COLUMNS = "id, kind, name, trade, subject, body, is_default, active";
@@ -63,8 +65,20 @@ const toInvoiceMail = (r: Row): SentInvoiceEmail => ({
   sentAt: s(r.sent_at),
 });
 
+const toReview = (r: Row): SentReviewRequest => ({
+  id: s(r.id),
+  ticketId: s(r.ticket_id),
+  to: s(r.to_email),
+  subject: s(r.subject),
+  auto: !!r.auto,
+  method: r.method === "manual" ? "manual" : "sent",
+  sentBy: (r.sent_by as string | null) ?? null,
+  sentAt: s(r.sent_at),
+});
+
 /** The edge function that sends (and answers the status of) each kind of email. */
-const functionFor = (kind?: TemplateKind) => (kind === "site_visit" ? VISIT_FUNCTION : kind === "invoice" || kind === "invoice_reminder" ? INVOICE_FUNCTION : FUNCTION);
+const functionFor = (kind?: TemplateKind) =>
+  kind === "site_visit" ? VISIT_FUNCTION : kind === "invoice" || kind === "invoice_reminder" ? INVOICE_FUNCTION : kind === "review_request" ? REVIEW_FUNCTION : FUNCTION;
 
 function fail(error: { message: string } | null): void {
   if (!error) return;
@@ -72,6 +86,8 @@ function fail(error: { message: string } | null): void {
   if (/email_templates_one_per_trade/.test(m)) throw new Error("There's already a template for that trade.");
   if (/email_templates_default_live/.test(m)) throw new Error("The main template is for any job and can't be switched off.");
   if (/visit_emails_event_matches/.test(m)) throw new Error("That visit isn't on this ticket any more.");
+  if (/review_requests_to_shape/.test(m)) throw new Error("That doesn't look like an email address.");
+  if (/review_requests/.test(m) && /row-level security/i.test(m)) throw new Error("A review request can only go out once the job is paid.");
   if (/(estimate|visit|invoice)_emails_to_shape/.test(m)) throw new Error("That doesn't look like an email address.");
   if (/invoice_emails_reminder_balance/.test(m)) throw new Error("This invoice is paid in full, so there's nothing to remind them about.");
   if (/row-level security|permission denied/i.test(m)) throw new Error("Your role can't do that.");
@@ -91,6 +107,7 @@ export async function functionError(error: unknown): Promise<Error> {
     /* keep the generic message */
   }
   if (code === "not_configured") return new EmailNotReadyError(message);
+  if (code === "already_sent") return new AlreadyAskedError(message);
   if (/Failed to send a request|FunctionsFetchError|not found|404/i.test(message)) return new EmailNotReadyError("The email service isn't deployed yet.");
   return new Error(message);
 }
@@ -275,6 +292,40 @@ export function supabaseEmail(sb: SupabaseClient): EmailBackend {
       const { data, error } = await sb.from("invoice_emails").select(INVOICE_COLUMNS).eq("invoice_id", invoiceId).order("sent_at", { ascending: false });
       fail(error);
       return (data ?? []).map((r) => toInvoiceMail(r as Row));
+    },
+    async sendReview(req) {
+      const { data, error } = await sb.functions.invoke(REVIEW_FUNCTION, {
+        body: {
+          ticketId: req.ticketId,
+          auto: req.auto,
+          to: req.to,
+          subject: req.subject,
+          body: req.body,
+          html: req.html,
+          text: req.text,
+          replyTo: req.replyTo,
+          fromName: req.fromName,
+          bcc: req.copyMe ? req.senderEmail : null,
+        },
+      });
+      if (error) throw await functionError(error);
+      if (data?.error) throw new Error(data.error);
+      if (data?.warning) throw new Error(data.warning);
+      return toReview(data.row as Row);
+    },
+    async logReviewManual(req, actorId) {
+      const { data, error } = await sb
+        .from("review_requests")
+        .insert({ ticket_id: req.ticketId, to_email: req.to.trim(), subject: req.subject, body: req.body, auto: false, method: "manual", sent_by: actorId })
+        .select(REVIEW_COLUMNS)
+        .single();
+      fail(error);
+      return toReview(data as Row);
+    },
+    async reviewRequests(ticketId) {
+      const { data, error } = await sb.from("review_requests").select(REVIEW_COLUMNS).eq("ticket_id", ticketId).order("sent_at", { ascending: false });
+      fail(error);
+      return (data ?? []).map((r) => toReview(r as Row));
     },
   };
 }

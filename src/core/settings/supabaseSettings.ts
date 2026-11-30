@@ -48,6 +48,8 @@ export function supabaseSettings(sb: SupabaseClient): SettingsBackend {
         estimateValidDays: typeof data.estimate_valid_days === "number" ? data.estimate_valid_days : 30,
         invoiceTerms: s(data.invoice_terms),
         invoiceDueDays: typeof data.invoice_due_days === "number" ? data.invoice_due_days : 14,
+        googleReviewUrl: s(data.google_review_url),
+        reviewRequestAuto: data.review_request_auto !== false,
         disabledModules: data.disabled_modules ?? [],
       } satisfies CompanySettings;
     },
@@ -70,6 +72,8 @@ export function supabaseSettings(sb: SupabaseClient): SettingsBackend {
           estimate_valid_days: c.estimateValidDays,
           invoice_terms: c.invoiceTerms.trim(),
           invoice_due_days: c.invoiceDueDays,
+          google_review_url: c.googleReviewUrl.trim(),
+          review_request_auto: c.reviewRequestAuto,
           disabled_modules: c.disabledModules,
         })
         .eq("id", true);

@@ -191,6 +191,8 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
           return { estimateId: est.id, version: ver ? ver.version : null, title: src.title, notes: src.notes, lines: src.lines };
         },
         stageOf: async (ticketId) => (await tickets.list()).find((t) => t.id === ticketId)?.stage ?? null,
+        // The last payment closes the job (and removing one reopens it), as invoice_payments_settle_job does.
+        moveTicket: (ticketId, to) => tickets.move(ticketId, to),
         onLogged: (ticketId, data, actorId) => mem.logInvoice(ticketId, data, actorId),
       }).backend,
       contacts,
@@ -205,6 +207,10 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
       upsells,
       // Logged emails show on the ticket's timeline, as the database trigger does.
       email: memoryEmail({
+        stageOf: async (ticketId) => (await tickets.list()).find((t) => t.id === ticketId)?.stage ?? null,
+        onReviewLogged: (e) => {
+          mem.logEmail(e.ticketId, { type: "review_request", to: e.to, subject: e.subject, auto: e.auto, method: e.method }, e.sentBy);
+        },
         onLogged: (e) => {
           mem.logEmail(e.ticketId, { to: e.to, subject: e.subject, version: e.version, total: e.total, method: e.method }, e.sentBy);
         },

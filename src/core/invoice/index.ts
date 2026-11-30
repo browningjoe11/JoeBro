@@ -6,3 +6,4 @@ export { supabaseInvoices } from "./supabaseInvoices";
 export { createInvoiceFor } from "./create";
 export { downloadInvoicePdf, invoicePdf, invoiceVariant } from "./pdf";
 export * from "./parts";
+export * from "./paid";

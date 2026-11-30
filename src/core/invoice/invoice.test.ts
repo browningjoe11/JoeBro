@@ -12,6 +12,7 @@ import {
   daysBetween,
   invoiceMath,
   invoiceState,
+  jobPaidState,
   memoryInvoices,
   overdueInvoices,
   type Invoice,
@@ -188,5 +189,26 @@ describe("createInvoiceFor", () => {
     await expect(
       createInvoiceFor("t1", { invoices: memoryInvoices({ basis: inv.backend.basis, stageOf: async () => "review" }).backend, upsells: ups.backend, dueDays: 14, actorId: null }),
     ).rejects.toThrow(/Only a ticket in Invoicing/);
+  });
+});
+
+describe("jobPaidState (I5)", () => {
+  const inv = (over: Partial<Invoice>): Invoice =>
+    ({ id: "i", number: 1, ticketId: "t", estimateId: null, estimateVersion: null, title: "Job", lines: { estimate: {}, onsite: {} }, upsellIds: [], notes: "", issuedOn: "2026-12-01", dueOn: "2026-12-15", total: 1000, part: null, status: "open", voidReason: "", createdBy: null, createdAt: "", paid: 0, ...over }) as Invoice;
+  const part = (index: number, count = 3) => ({ key: `p${index}`, index, count, label: `Part ${index}`, milestone: "signed" as const, terms: "", jobTotal: 1000 });
+
+  it("needs something billed and nothing owing", () => {
+    expect(jobPaidState([])).toMatchObject({ paid: false, why: "Nothing has been billed yet." });
+    expect(jobPaidState([inv({ paid: 400 })])).toMatchObject({ paid: false, owing: 600 });
+    expect(jobPaidState([inv({ paid: 1000 })])).toMatchObject({ paid: true, owing: 0, why: null });
+    // A void invoice doesn't count either way.
+    expect(jobPaidState([inv({ paid: 1000 }), inv({ id: "v", status: "void", paid: 0 })]).paid).toBe(true);
+  });
+
+  it("waits for every part of a schedule", () => {
+    const p1 = inv({ id: "a", total: 300, paid: 300, part: part(1) });
+    const p2 = inv({ id: "b", total: 400, paid: 400, part: part(2) });
+    expect(jobPaidState([p1, p2])).toMatchObject({ paid: false, partsUnbilled: 1 });
+    expect(jobPaidState([p1, p2, inv({ id: "c", total: 300, paid: 300, part: part(3) })]).paid).toBe(true);
   });
 });
