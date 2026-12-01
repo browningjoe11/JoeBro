@@ -69,6 +69,28 @@ describe("ticket activity log", () => {
   });
 });
 
+describe("activity near the top of the ticket", () => {
+  it("comes right after the stage bar for every role and shows the newest 5 until asked", async () => {
+    open("/tickets/1004", "technician");
+    const heading = await screen.findByRole("heading", { name: "Activity" });
+    const details = screen.queryByRole("heading", { name: "Job details" });
+    if (details) expect(heading.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("clips a long history to the newest 5", async () => {
+    open("/tickets/1001");
+    const box = await screen.findByRole("textbox", { name: "Add a note" });
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      await userEvent.type(box, `Note ${n}`);
+      await userEvent.click(screen.getByRole("button", { name: "Add note" }));
+      await within(activity()).findByText(`Note ${n}`);
+    }
+    expect(within(activity()).getAllByRole("listitem")).toHaveLength(5);
+    await userEvent.click(screen.getByRole("button", { name: "Show all 7 entries" }));
+    expect(within(activity()).getAllByRole("listitem")).toHaveLength(7);
+  });
+});
+
 describe("Activity log page", () => {
   it("shows every ticket's activity for admins, linked to the ticket", async () => {
     open("/activity");

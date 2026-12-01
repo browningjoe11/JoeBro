@@ -250,7 +250,21 @@ h1, h2, h3 { font-family: var(--f-display); letter-spacing: 0.01em; line-height:
 .timeline-item--booking .timeline-dot { background: var(--ev-purple); }
 .timeline-item--photo .timeline-dot { background: var(--ev-orange); }
 .timeline-item--estimate .timeline-dot { background: var(--ev-teal); }
+/* Ticket page: activity in a right-hand column on a PC, after the stage bar on smaller screens. */
+.ticket-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "side" "main"; gap: var(--sp-4); }
+.ticket-stage { grid-area: stage; }
+.ticket-main { grid-area: main; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); min-width: 0; align-content: start; }
+.ticket-side { grid-area: side; min-width: 0; }
+@media (min-width: 1200px) {
+  .ticket-layout { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); grid-template-areas: "stage side" "main side"; align-items: start; }
+  .ticket-side { grid-row: 1 / span 2; position: sticky; top: var(--sp-4); max-height: calc(100vh - 2 * var(--sp-4)); overflow-y: auto; }
+  .ticket-side .activity-filters .field, .ticket-side .activity-filters .field:first-child { flex: 1 1 140px; max-width: none; }
+  .ticket-side .note-form { max-width: none; }
+}
 .activity-filters { margin-bottom: var(--sp-3); }
+.ticket-side .activity-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.ticket-side .activity-filters .field, .ticket-side .activity-filters .field:first-child { max-width: none; width: 100%; }
+.ticket-side .activity-filters > .btn { grid-column: 1 / -1; justify-self: start; width: auto; }
 .activity-filters .field:first-child { flex: 0 1 220px; }
 .activity-filters > .btn { margin-left: 0; }
 .activity-count { margin: 0 0 var(--sp-3); }

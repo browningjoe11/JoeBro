@@ -69,7 +69,7 @@ describe("calendar", () => {
     const sheet = await screen.findByRole("dialog", { name: "New booking" });
     await userEvent.type(within(sheet).getByLabelText("Title"), "Backwards");
     await userEvent.clear(within(sheet).getByLabelText("Ends"));
-    await userEvent.type(within(sheet).getByLabelText("Ends"), "06:00");
+    await userEvent.type(within(sheet).getByLabelText("Ends"), "00:30");
     await userEvent.click(within(sheet).getByRole("button", { name: "Add to calendar" }));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent("The end time must be after the start.");
   });
