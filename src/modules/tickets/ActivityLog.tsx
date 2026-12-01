@@ -79,23 +79,34 @@ export function ActivityLog<E extends TicketEvent>({
   people,
   context,
   empty,
+  previewCount,
 }: {
   events: E[];
   people: Map<string, Person>;
   context?: (e: E) => ReactNode;
   empty?: string;
+  /** Show only the newest few until "Show all" is pressed (filters always show every match). */
+  previewCount?: number;
 }) {
   const [filter, setFilter] = useState<ActivityFilter>(NO_FILTER);
-  const shown = useMemo(() => filterActivity(events, filter), [events, filter]);
+  const [all, setAll] = useState(false);
+  const matches = useMemo(() => filterActivity(events, filter), [events, filter]);
+  const clipped = !!previewCount && !all && !isFiltered(filter) && matches.length > previewCount;
+  const shown = clipped ? matches.slice(0, previewCount) : matches;
   return (
     <>
       {events.length > 1 && <ActivityFilters value={filter} onChange={setFilter} events={events} people={people} />}
       {isFiltered(filter) && (
         <p className="settings-help activity-count" aria-live="polite">
-          Showing {shown.length} of {events.length} {events.length === 1 ? "entry" : "entries"}.
+          Showing {matches.length} of {events.length} {events.length === 1 ? "entry" : "entries"}.
         </p>
       )}
       <Timeline events={shown} people={people} context={context} empty={isFiltered(filter) ? "Nothing matches these filters." : empty} />
+      {clipped && (
+        <Button variant="secondary" size="sm" onClick={() => setAll(true)}>
+          Show all {matches.length} entries
+        </Button>
+      )}
     </>
   );
 }

@@ -200,6 +200,35 @@ export function TicketDetail() {
         )}
       </div>
 
+      <Section
+        title="Activity"
+        storageKey="tickets.activity"
+        summary={`${timeline.length} ${timeline.length === 1 ? "entry" : "entries"}`}
+        info="Everything that happened on this ticket and with this customer: who did it and when. Filter by person, type or dates."
+        actions={
+          <Button size="sm" variant="ghost" onClick={() => setLoggingContact(true)}>
+            Log a call or visit
+          </Button>
+        }
+      >
+        <NoteForm
+          onAdd={async (text) => {
+            await backend.addNote(t.id, text, user.id);
+            await load();
+          }}
+        />
+        <ActivityLog events={timeline} people={peopleById} previewCount={5} />
+      </Section>
+      <LogContactSheet
+        open={loggingContact}
+        customer={t.customer}
+        onClose={() => setLoggingContact(false)}
+        onSave={async (entry) => {
+          await backend.logContact(t.id, entry, user.id);
+          await load();
+        }}
+      />
+
       <DetailsSection ticket={t} people={people} canEdit={canEdit} onSaved={load} />
 
       <TicketSiteVisits ticket={t} people={people} booking={booking} onBookingChange={setBooking} onChanged={load} />
@@ -264,34 +293,6 @@ export function TicketDetail() {
         </dl>
       </Section>
 
-      <Section
-        title="Activity"
-        storageKey="tickets.activity"
-        summary={`${timeline.length} ${timeline.length === 1 ? "entry" : "entries"}`}
-        info="Everything that happened on this ticket and with this customer: who did it and when. Filter by person, type or dates."
-        actions={
-          <Button size="sm" variant="ghost" onClick={() => setLoggingContact(true)}>
-            Log a call or visit
-          </Button>
-        }
-      >
-        <NoteForm
-          onAdd={async (text) => {
-            await backend.addNote(t.id, text, user.id);
-            await load();
-          }}
-        />
-        <ActivityLog events={timeline} people={peopleById} />
-      </Section>
-      <LogContactSheet
-        open={loggingContact}
-        customer={t.customer}
-        onClose={() => setLoggingContact(false)}
-        onSave={async (entry) => {
-          await backend.logContact(t.id, entry, user.id);
-          await load();
-        }}
-      />
 
       {editing?.what === "contact" && (
         <EditContact contact={editing.contact} notice={everywhere(editing.contact)} onClose={() => setEditing(null)} onSaved={load} />
