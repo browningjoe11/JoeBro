@@ -385,6 +385,21 @@ export function memoryTickets(opts: { empty?: boolean; people?: Person[]; contac
         actorId: actor(),
       });
     },
+    async overrideStage(ticketId, to: Stage, reason) {
+      await tick();
+      const t = find(ticketId);
+      if (t.stage === to) throw new Error("The ticket is already at that status.");
+      const why = reason?.trim() ?? "";
+      if (to === "lost" && !why) throw new Error("Say why the job was lost.");
+      const from = t.stage;
+      t.stage = to;
+      t.stageChangedAt = new Date().toISOString();
+      t.lostReason = to === "lost" ? why : from === "lost" ? "" : t.lostReason;
+      const data: Record<string, unknown> = to === "lost" ? { lost_reason: why } : {};
+      data.override = true;
+      if (why) data.reason = why;
+      log({ ticketId, kind: "stage_changed", fromStage: from, toStage: to, data, actorId: actor() });
+    },
     async addNote(ticketId, text, actorId) {
       await tick();
       find(ticketId);
