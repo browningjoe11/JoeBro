@@ -29,6 +29,7 @@ import { useCurrentUser } from "../../core/currentUser";
 import { useSettings } from "../../core/settings";
 import {
   canEditStage,
+  canOverrideStage,
   movesFor,
   PIPELINE,
   STAGE_LABELS,
@@ -58,6 +59,7 @@ import {
 } from "./format";
 import { StageBar } from "./StageBar";
 import { ActivityLog, LogContactSheet } from "./ActivityLog";
+import { StageOverrideSheet } from "./StageOverride";
 
 export function TicketDetail() {
   const { number } = useParams();
@@ -78,6 +80,7 @@ export function TicketDetail() {
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [losing, setLosing] = useState(false);
+  const [overriding, setOverriding] = useState(false);
   const [booking, setBooking] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [loggingContact, setLoggingContact] = useState(false);
@@ -265,10 +268,28 @@ export function TicketDetail() {
               </p>
             )
           )}
+          {canOverrideStage(user.role) && (
+            <p className="ticket-override">
+              <Button size="sm" variant="ghost" disabled={moving} onClick={() => setOverriding(true)}>
+                Change status…
+              </Button>
+            </p>
+          )}
           {moveError && (
             <p className="settings-error" role="alert">
               {moveError}
             </p>
+          )}
+          {canOverrideStage(user.role) && (
+            <StageOverrideSheet
+              open={overriding}
+              from={t.stage}
+              onClose={() => setOverriding(false)}
+              onSave={async (to, reason) => {
+                await backend.overrideStage(t.id, to, reason);
+                await load();
+              }}
+            />
           )}
         </div>
 

@@ -247,6 +247,11 @@ export function supabaseTickets(sb: SupabaseClient): TicketsBackend {
       await touched(sb.from("tickets").update(row).eq("id", ticketId).select("id"));
     },
 
+    async overrideStage(ticketId, to, reason) {
+      const { error } = await sb.rpc("admin_set_stage", { ticket: ticketId, target: to, reason: reason?.trim() || null });
+      fail(error);
+    },
+
     async addNote(ticketId, text, actorId) {
       const { error } = await sb.from("ticket_events").insert({
         ticket_id: ticketId,

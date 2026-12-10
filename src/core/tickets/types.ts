@@ -137,6 +137,8 @@ export interface TicketsBackend {
   create(ticket: NewTicket, actorId: string | null): Promise<number>;
   update(ticketId: string, patch: TicketPatch): Promise<void>;
   move(ticketId: string, to: Stage, lostReason?: string): Promise<void>;
+  /** Admin only: put the ticket in any stage, skipping the move rules (public.admin_set_stage). Lost needs a reason. */
+  overrideStage(ticketId: string, to: Stage, reason?: string): Promise<void>;
   addNote(ticketId: string, text: string, actorId: string | null): Promise<void>;
   /** L3: a call, text, email or visit logged by hand. */
   logContact(ticketId: string, entry: ContactLog, actorId: string | null): Promise<void>;
