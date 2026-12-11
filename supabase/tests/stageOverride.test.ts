@@ -174,4 +174,18 @@ describe("direct status change", () => {
       await expect(tx.query("update tickets set stage = 'review' where id = $1", [BATH])).rejects.toThrow(/completion report/);
     });
   });
+
+  it("walks Signed -> Materials -> Scheduling with the normal moves", async () => {
+    await setStage("signed");
+    for (const who of ["sales", "operations"] as const) {
+      await as(who, async (tx) => {
+        await tx.query("update tickets set stage = 'materials' where id = $1", [BATH]);
+        expect(await stageOf(tx)).toBe("materials");
+        if (who === "operations") {
+          await tx.query("update tickets set stage = 'scheduling' where id = $1", [BATH]);
+          expect(await stageOf(tx)).toBe("scheduling");
+        }
+      });
+    }
+  });
 });

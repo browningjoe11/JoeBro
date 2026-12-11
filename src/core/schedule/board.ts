@@ -7,7 +7,7 @@ import type { Stage, TicketSummary } from "../tickets";
  * yet, so "signed" is the stage someone sets by hand with "Mark signed".
  * "scheduling" means bookings are pencilled in but not confirmed yet.
  */
-export const READY_STAGES: readonly Stage[] = ["signed", "scheduling"];
+export const READY_STAGES: readonly Stage[] = ["signed", "materials", "scheduling"];
 
 /** Hours a booking gets when it's dropped on a lane with no crew. */
 export const DEFAULT_DAY = { start: "07:00", end: "15:30" } as const;

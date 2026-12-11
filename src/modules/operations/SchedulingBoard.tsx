@@ -148,7 +148,7 @@ export function SchedulingBoard() {
 
   /** A signed job gets its first booking: move the ticket on to Scheduling. */
   const startScheduling = async (ticket: TicketSummary) => {
-    if (ticket.stage === "signed") await ticketsApi.move(ticket.id, "scheduling");
+    if (ticket.stage === "signed" || ticket.stage === "materials") await ticketsApi.move(ticket.id, "scheduling");
   };
 
   const placeTicket = (ticket: TicketSummary, lane: Lane, day: Date) =>

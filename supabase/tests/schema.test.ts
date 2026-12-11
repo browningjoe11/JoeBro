@@ -124,6 +124,6 @@ describe("tickets", () => {
 
   it("offers Mark lost from every open stage", async () => {
     const r = await one<{ n: number }>("select count(*)::int n from ticket_stage_transitions where to_stage = 'lost'");
-    expect(r.n).toBe(10);
+    expect(r.n).toBe(11);
   });
 });

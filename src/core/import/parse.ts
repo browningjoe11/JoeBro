@@ -24,6 +24,8 @@ const STAGE_ALIASES: Record<string, Stage> = {
   won: "signed",
   scheduling: "scheduling",
   "to schedule": "scheduling",
+  materials: "materials",
+  "ordering materials": "materials",
   scheduled: "scheduled",
   onsite: "onsite",
   "on site": "onsite",

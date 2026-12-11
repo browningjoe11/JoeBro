@@ -27,7 +27,7 @@ import type { ReviewTicket } from "./reviewRequest";
 const askedOn = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 /** Stages where a payment schedule can have a part due (signed onwards). */
-const BILLABLE: readonly Stage[] = ["signed", "scheduling", "scheduled", "onsite", "review", "invoicing", "paid"];
+const BILLABLE: readonly Stage[] = ["signed", "materials", "scheduling", "scheduled", "onsite", "review", "invoicing", "paid"];
 
 /** The invoices on one ticket, shown on the ticket screen, with the one-click Create invoice for approved jobs. */
 export function TicketInvoices({ ticketId, stage, refreshKey, ticket }: { ticketId: string; stage: Stage; refreshKey?: unknown; ticket?: ReviewTicket }) {
