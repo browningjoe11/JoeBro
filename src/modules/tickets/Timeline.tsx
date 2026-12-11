@@ -331,7 +331,7 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
         const d = e.data as { action?: string; tag?: string; caption?: string };
         return (
           <>
-            {d.action === "removed" ? "removed" : "added"} {d.tag === "after" ? "an after" : "a before"} photo
+            {d.action === "removed" ? "removed" : "added"} {d.tag === "after" ? "an after" : d.tag === "progress" ? "a daily update" : "a before"} photo
             {d.caption && <span className="timeline-quote">{d.caption}</span>}
           </>
         );

@@ -32,7 +32,34 @@ function renderBoard(opts: { role?: Role; userId?: string | null; seed?: TicketP
   return photos;
 }
 
-const group = (tag: "Before" | "After") => screen.getByRole("region", { name: `${tag} photos` });
+const group = (tag: "Before" | "After" | "Daily update") => screen.getByRole("region", { name: `${tag} photos` });
+
+describe("daily update photos", () => {
+  it("groups daily update photos under their day, numbered from the first day", async () => {
+    const seed = (id: string, createdAt: string, takenAt: string | null = null): TicketPhoto => ({
+      id, ticketId: "t3", tag: "progress", caption: id, url: "data:image/jpeg;base64,x", thumbUrl: "data:image/jpeg;base64,x",
+      width: 10, height: 10, bytes: 10, takenAt, uploadedBy: null, createdAt,
+    });
+    renderBoard({
+      role: "admin",
+      seed: [
+        // 10 PM in Delaware on Dec 8 is already Dec 9 in UTC.
+        seed("framing done", "2026-12-09T03:00:00Z"),
+        seed("decking half", "2026-12-09T21:00:00Z"),
+        // Uploaded the next morning, but the file says it was taken the evening before.
+        seed("railing up", "2026-12-10T13:00:00Z", "2026-12-09T22:30:00Z"),
+      ],
+    });
+    const daily = await screen.findByRole("region", { name: "Daily update photos" });
+    expect(within(daily).getAllByRole("heading", { level: 5 }).map((h) => h.textContent)).toEqual(["Day 1 · Tuesday, December 8, 2026", "Day 2 · Wednesday, December 9, 2026"]);
+    expect(within(daily).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Open daily update photo, day 1, 1: framing done",
+      "Open daily update photo, day 2, 1: decking half",
+      "Open daily update photo, day 2, 2: railing up",
+    ]);
+    expect(screen.getByLabelText("Add daily update photos")).toBeInTheDocument();
+  });
+});
 
 describe("before and after photos", () => {
   it("adds several before photos from the camera or library and shows them under Before", async () => {

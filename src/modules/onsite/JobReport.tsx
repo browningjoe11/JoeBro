@@ -3,11 +3,13 @@ import type { CompletionReport } from "../../core/completion";
 import { useCurrentUser } from "../../core/currentUser";
 import { logoAsPng } from "../../core/estimate";
 import { buildJobReport, downloadJobReportPdf, jobReportFileName, loadReportImages, reportPhotos, type JobReportOptions } from "../../core/jobReport";
-import { TAG_LABELS, type TicketPhoto } from "../../core/photos";
+import { photoDay, TAG_LABELS, type TicketPhoto } from "../../core/photos";
 import { useSettings } from "../../core/settings";
 import type { Person } from "../../core/tickets";
 import { Button, Sheet, TextAreaField } from "../../ui";
 import "./jobReport.css";
+
+const SHORT_DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
 
 export interface JobReportTicket {
   number: number;
@@ -100,7 +102,7 @@ export function JobReportSheet({
     >
       <div className="jobreport">
         <p className="settings-help">
-          A PDF for {ticket.customer || "the customer"}: the job details, the work completed{report.number > 1 ? ` (from report ${report.number})` : ""}, the scope of work and the before and after photos. Prices and the
+          A PDF for {ticket.customer || "the customer"}: the job details, the work completed{report.number > 1 ? ` (from report ${report.number})` : ""}, the scope of work, the before and after photos and any daily update photos, day by day. Prices and the
           tech's notes for the office are left off.
         </p>
 
@@ -132,7 +134,10 @@ export function JobReportSheet({
                   <label className={`jobreport-photo${leaveOut.has(p.id) ? " jobreport-photo--off" : ""}`}>
                     <input type="checkbox" checked={!leaveOut.has(p.id)} onChange={() => toggle(p.id)} aria-label={`Include ${TAG_LABELS[p.tag].toLowerCase()} photo${p.caption ? `: ${p.caption}` : ""}`} />
                     <img src={p.thumbUrl || p.url} alt="" loading="lazy" />
-                    <span className="jobreport-tag">{TAG_LABELS[p.tag]}</span>
+                    <span className="jobreport-tag">
+                      {TAG_LABELS[p.tag]}
+                      {p.tag === "progress" && <span className="jobreport-day"> · {SHORT_DAY.format(new Date(`${photoDay(p)}T12:00:00Z`))}</span>}
+                    </span>
                     {p.caption && <span className="jobreport-cap">{p.caption}</span>}
                   </label>
                 </li>

@@ -54,3 +54,10 @@
   .complete-item { grid-template-columns: auto 1fr; }
   .complete-detail { grid-column: 2; }
 }
+
+/* Daily update photos on the report, one block per day. */
+.report-day { display: grid; gap: var(--sp-2); max-width: 760px; }
+.report-day + .report-day { margin-top: var(--sp-2); }
+.report-day-head { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.report-day-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-3); }
+.report-day-photos .report-photo { display: grid; }

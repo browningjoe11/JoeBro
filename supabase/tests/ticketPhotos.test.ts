@@ -106,10 +106,12 @@ describe("ticket photos table", () => {
     expect(b.rows[0]).toEqual({ public: false, file_size_limit: 2097152, allowed_mime_types: ["image/jpeg", "image/webp"] });
   });
 
-  it("only takes before or after, files in the ticket's folder, and photos under about 2 MB", async () => {
+  it("only takes before, daily update (progress) or after, files in the ticket's folder, and photos under about 2 MB", async () => {
     const bad = (tag: string, path: string, bytes: number) =>
       db.query("insert into ticket_photos (ticket_id, tag, path, thumb_path, bytes) values ($1, $2, $3, $4, $5)", [BATH, tag, path, `${BATH}/x-thumb.jpg`, bytes]);
     await expect(bad("during", `${BATH}/x.jpg`, 1000)).rejects.toThrow(/ticket_photos_tag/);
+    await expect(bad("progress", `${BATH}/daily.jpg`, 1000)).resolves.toBeTruthy();
+    await db.query("delete from ticket_photos where path = $1", [`${BATH}/daily.jpg`]);
     await expect(bad("after", `${OTHER}/x.jpg`, 1000)).rejects.toThrow(/ticket_photos_path_in_ticket/);
     await expect(bad("after", `${BATH}/x.jpg`, 5_000_000)).rejects.toThrow(/ticket_photos_size/);
   });
