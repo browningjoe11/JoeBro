@@ -5,6 +5,7 @@ import { useCurrentUser } from "../../core/currentUser";
 import { useTickets, type Person, type TicketSummary } from "../../core/tickets";
 import { Badge, Button, Section, TextAreaField } from "../../ui";
 import { CompletionReportView, useReports } from "../onsite/Completion";
+import { JobReportButton } from "../onsite/JobReport";
 import "./review.css";
 
 const WHEN = new Intl.DateTimeFormat("en-US", {
@@ -199,6 +200,9 @@ function ReviewJob({ ticket, people, onDecided }: { ticket: TicketSummary; peopl
           </Section>
 
           <Section title={`Tech's report${report.number > 1 ? ` (${report.number})` : ""}`} storageKey="review.report">
+            <div className="report-actions">
+              <JobReportButton report={report} photos={photos} ticket={ticket} people={people} />
+            </div>
             <CompletionReportView report={report} photos={photos} people={people} />
           </Section>
         </div>

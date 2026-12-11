@@ -364,6 +364,7 @@ export function TicketDetail() {
 
           <TicketCompletionSection
             ticketId={t.id}
+            ticket={t}
             people={people}
             version={reportVersion}
           />

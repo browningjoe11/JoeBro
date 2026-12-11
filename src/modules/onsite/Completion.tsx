@@ -3,6 +3,7 @@ import { checkCompletion, doneSummary, NOTES_MAX, photoPairs, useCompletion, typ
 import { usePhotos, photoSummary, type TicketPhoto } from "../../core/photos";
 import type { Person } from "../../core/tickets";
 import { Badge, Button, Section, Sheet, TextAreaField } from "../../ui";
+import { JobReportButton, type JobReportTicket } from "./JobReport";
 import "./completion.css";
 
 const WHEN = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -270,7 +271,7 @@ export function useReports(ticketId: string, version = 0) {
 }
 
 /** The completion report on the ticket screen; earlier reports (before a send-back) fold away underneath. */
-export function TicketCompletionSection({ ticketId, people, version = 0 }: { ticketId: string; people?: Person[]; version?: number }) {
+export function TicketCompletionSection({ ticketId, people, version = 0, ticket }: { ticketId: string; people?: Person[]; version?: number; ticket?: JobReportTicket }) {
   const { reports, photos, error } = useReports(ticketId, version);
   const latest = reports?.[0];
   const earlier = useMemo(() => reports?.slice(1) ?? [], [reports]);
@@ -288,6 +289,11 @@ export function TicketCompletionSection({ ticketId, people, version = 0 }: { tic
         </p>
       )}
       {!reports && !error && <p className="settings-help">Loading…</p>}
+      {latest && ticket && (
+        <div className="report-actions">
+          <JobReportButton report={latest} photos={photos} ticket={ticket} people={people} />
+        </div>
+      )}
       {latest && <CompletionReportView report={latest} photos={photos} people={people} />}
       {earlier.map((r) => (
         <details key={r.id} className="report-earlier">
