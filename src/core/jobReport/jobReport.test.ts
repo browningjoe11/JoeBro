@@ -51,6 +51,25 @@ const PHOTOS = [
 const TICKET = { number: 1003, title: "Bathroom refresh", customer: "Pat Example", site: "118 Fox Hall Dr, Dover", phone: "302-555-0100", email: "pat@example.com" };
 const company = { ...DEFAULT_COMPANY, name: "Joebros Contracting Services" };
 
+const daily = (id: string, caption: string, at: string): TicketPhoto => ({ ...photo(id, "after", caption, at), tag: "progress" });
+const DAILY = [daily("d1", "Framing done", "2026-12-01T21:00:00Z"), daily("d2", "Decking half down", "2026-12-02T21:00:00Z"), daily("d3", "Stairs framed", "2026-12-02T22:00:00Z")];
+const WITH_DAILY: CompletionReport = { ...REPORT, photos: [...REPORT.photos, ...DAILY.map((p) => ({ id: p.id, tag: p.tag }))] };
+
+describe("daily update photos on the job report", () => {
+  it("prints them by day, numbered from the first day, and keeps them out of the before and after pairs", async () => {
+    const doc = buildJobReport({ report: WITH_DAILY, photos: [...PHOTOS, ...DAILY], ticket: TICKET, company, technician: "", options: { leaveOut: ["d3"] } });
+    expect(doc.pairs.flat().some((p) => p?.tag === "progress")).toBe(false);
+    expect(doc.days.map((d) => [d.title, d.photos.map((p) => p.id)])).toEqual([
+      ["Day 1 · Tuesday, December 1, 2026", ["d1"]],
+      ["Day 2 · Wednesday, December 2, 2026", ["d2"]],
+    ]);
+    const images = await loadReportImages(doc, async (url) => ({ data: url, width: 400, height: 300 }));
+    expect(images.has("d2")).toBe(true);
+    const text = new TextDecoder("latin1").decode(await (await jobReportPdf(doc, { images })).arrayBuffer());
+    for (const s of ["Daily progress", "Day 1 · Tuesday, December 1, 2026", "Framing done", "Decking half down"]) expect(text).toContain(`(${s}) Tj`);
+  });
+});
+
 describe("customer job report", () => {
   it("lists the work done, what's left and the scope, with no prices or office notes", () => {
     const doc = buildJobReport({ report: REPORT, photos: PHOTOS, ticket: TICKET, company, technician: "Sam Tech" });

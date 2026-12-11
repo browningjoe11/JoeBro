@@ -18,3 +18,4 @@
 .jobreport-cap { font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
 .jobreport-done { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--good-soft); color: var(--good); font-weight: 600; }
 .report-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.jobreport-day { font-weight: 400; color: var(--muted); }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { checkCompletion, doneSummary, NOTES_MAX, photoPairs, useCompletion, type CompletionReport, type JobScope } from "../../core/completion";
-import { usePhotos, photoSummary, type TicketPhoto } from "../../core/photos";
+import { photosByDay, usePhotos, photoSummary, type TicketPhoto } from "../../core/photos";
 import type { Person } from "../../core/tickets";
 import { Badge, Button, Section, Sheet, TextAreaField } from "../../ui";
 import { JobReportButton, type JobReportTicket } from "./JobReport";
@@ -157,6 +157,7 @@ export function CompletionReportView({ report, photos, people = [] }: { report: 
   // Photos on the report that still exist, with their current tag and links.
   const shown = report.photos.map((p) => byId.get(p.id)).filter((p): p is TicketPhoto => !!p);
   const pairs = photoPairs(shown);
+  const days = photosByDay(shown.filter((p) => p.tag === "progress"));
   const who = report.completedBy ? (people.find((p) => p.id === report.completedBy)?.name ?? "") : "";
   const open = report.scope.filter((i) => !i.done);
 
@@ -222,14 +223,32 @@ export function CompletionReportView({ report, photos, people = [] }: { report: 
             ))}
           </div>
         ) : (
-          <p className="settings-help">No photos were on the job when it was marked complete.</p>
+          <p className="settings-help">No before or after photos were on the job when it was marked complete.</p>
         )}
       </section>
+
+      {days.length > 0 && (
+        <section className="report-block" aria-label="Daily update photos">
+          <h4>Daily updates</h4>
+          {days.map((d, n) => (
+            <div key={d.day} className="report-day">
+              <h5 className="report-day-head">
+                Day {n + 1} · {d.label}
+              </h5>
+              <div className="report-day-photos">
+                {d.photos.map((p) => (
+                  <PhotoCell key={p.id} photo={p} label="daily update" inTable={false} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
     </article>
   );
 }
 
-function PhotoCell({ photo, label }: { photo: TicketPhoto | null; label: string }) {
+function PhotoCell({ photo, label, inTable = true }: { photo: TicketPhoto | null; label: string; inTable?: boolean }) {
   if (!photo) {
     return (
       <span role="cell" className="report-photo report-photo--none">
@@ -238,7 +257,7 @@ function PhotoCell({ photo, label }: { photo: TicketPhoto | null; label: string 
     );
   }
   return (
-    <span role="cell" className="report-photo">
+    <span role={inTable ? "cell" : undefined} className="report-photo">
       <a href={photo.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label} photo${photo.caption ? `: ${photo.caption}` : ""}`}>
         <img src={photo.url} alt={photo.caption || `${label} photo`} loading="lazy" />
       </a>

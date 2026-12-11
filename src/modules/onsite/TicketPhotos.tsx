@@ -6,6 +6,7 @@ import {
   CAPTION_MAX,
   formatBytes,
   PHOTO_TAGS,
+  photosByDay,
   photoSummary,
   preparePhoto,
   TAG_LABELS,
@@ -45,7 +46,7 @@ export function TicketPhotosSection({ ticketId, prepare }: PhotosProps) {
       title="Photos"
       storageKey="tickets.photos"
       summary={summary}
-      info="Before and after photos from the job site. They're shrunk on the phone before upload, and only people who can see this ticket can open them."
+      info="Before, daily update and after photos from the job site. On jobs that take more than one day, add daily update photos at the end of each day; they're grouped by day. They're shrunk on the phone before upload, and only people who can see this ticket can open them."
     >
       <PhotoBoard ticketId={ticketId} prepare={prepare} onChange={(p) => setSummary(photoSummary(p) || undefined)} />
     </Section>
@@ -193,18 +194,18 @@ export function PhotoBoard({ ticketId, prepare = preparePhoto, onChange }: Photo
               {TAG_LABELS[tag]} <span className="photos-count">{groups[tag].length}</span>
             </h4>
             {groups[tag].length === 0 ? (
-              <p className="photos-none">No {tag} photos yet.</p>
+              <p className="photos-none">{tag === "progress" ? "No daily update photos yet. On jobs longer than a day, add some at the end of each day." : `No ${tag} photos yet.`}</p>
+            ) : tag === "progress" ? (
+              photosByDay(groups[tag]).map((d, n) => (
+                <div key={d.day} className="photos-day">
+                  <h5 className="photos-day-head">
+                    Day {n + 1} · {d.label}
+                  </h5>
+                  <ThumbGrid photos={d.photos} label={`daily update photo, day ${n + 1},`} onOpen={setOpenId} />
+                </div>
+              ))
             ) : (
-              <ul className="photos-grid">
-                {groups[tag].map((p, i) => (
-                  <li key={p.id}>
-                    <button type="button" className="photos-thumb" onClick={() => setOpenId(p.id)} aria-label={`Open ${tag} photo ${i + 1}${p.caption ? `: ${p.caption}` : ""}`}>
-                      <img src={p.thumbUrl} alt="" loading="lazy" />
-                      {p.caption && <span className="photos-cap">{p.caption}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <ThumbGrid photos={groups[tag]} label={`${tag} photo`} onOpen={setOpenId} />
             )}
           </section>
         ))
@@ -227,6 +228,21 @@ export function PhotoBoard({ ticketId, prepare = preparePhoto, onChange }: Photo
   );
 }
 
+function ThumbGrid({ photos, label, onOpen }: { photos: TicketPhoto[]; label: string; onOpen: (id: string) => void }) {
+  return (
+    <ul className="photos-grid">
+      {photos.map((p, i) => (
+        <li key={p.id}>
+          <button type="button" className="photos-thumb" onClick={() => onOpen(p.id)} aria-label={`Open ${label} ${i + 1}${p.caption ? `: ${p.caption}` : ""}`}>
+            <img src={p.thumbUrl} alt="" loading="lazy" />
+            {p.caption && <span className="photos-cap">{p.caption}</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** A big "Add before photos" button. Phones offer the camera or the photo library; several can be picked at once. */
 function AddButton({ tag, onFiles }: { tag: PhotoTag; onFiles: (files: File[]) => void }) {
   const id = useId();
@@ -239,7 +255,7 @@ function AddButton({ tag, onFiles }: { tag: PhotoTag; onFiles: (files: File[]) =
     <span className="photos-add-btn">
       <input id={id} type="file" accept="image/*" multiple className="photos-file" onChange={pick} />
       <label htmlFor={id} className={`photos-btn${tag === "after" ? " photos-btn--after" : ""}`}>
-        Add {tag} photos
+        Add {TAG_LABELS[tag].toLowerCase()} photos
       </label>
     </span>
   );
@@ -336,7 +352,7 @@ function PhotoSheet({
         </p>
         {canManage ? (
           <>
-            <div className="photos-tagpick" role="group" aria-label="Before or after">
+            <div className="photos-tagpick" role="group" aria-label="Before, daily update or after">
               {PHOTO_TAGS.map((t) => (
                 <Button key={t} variant={tag === t ? "primary" : "secondary"} aria-pressed={tag === t} onClick={() => setTag(t)}>
                   {TAG_LABELS[t]}

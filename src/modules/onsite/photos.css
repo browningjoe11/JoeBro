@@ -50,3 +50,8 @@
   .photos-btn { font-size: var(--text-md); padding: 0 var(--sp-2); }
   .photos-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Daily update photos, one block per day. */
+.photos-day { display: grid; gap: var(--sp-1); }
+.photos-day + .photos-day { margin-top: var(--sp-2); }
+.photos-day-head { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }

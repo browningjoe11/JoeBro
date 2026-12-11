@@ -9,7 +9,7 @@
  */
 import type { CompletionReport } from "../completion/types";
 import { companyLines, type DocParty } from "../estimate/document";
-import type { PhotoTag, TicketPhoto } from "../photos/types";
+import { photosByDay, type PhotoTag, type TicketPhoto } from "../photos/types";
 import type { CompanySettings } from "../settings/types";
 
 export interface JobReportItem {
@@ -26,6 +26,12 @@ export interface JobReportPhoto {
   caption: string;
   /** Link to the full-size photo, read when the PDF is drawn. */
   url: string;
+}
+
+export interface JobReportDay {
+  /** "Day 1 · Monday, December 8, 2026" */
+  title: string;
+  photos: JobReportPhoto[];
 }
 
 export interface JobReportFact {
@@ -53,6 +59,8 @@ export interface JobReportDocument {
   note: string[];
   /** Before and after photos side by side, row by row. */
   pairs: [JobReportPhoto | null, JobReportPhoto | null][];
+  /** Daily update photos, one entry per day they were taken, oldest first. */
+  days: JobReportDay[];
   /** "Thank you for choosing ..." */
   closing: string;
 }
@@ -99,9 +107,10 @@ export function buildJobReport(input: JobReportInput): JobReportDocument {
   const leaveOut = new Set(opts.leaveOut);
   const item = (i: CompletionReport["scope"][number]): JobReportItem => ({ text: i.text.trim() || "Work item", detail: i.detail.trim(), addedOnsite: i.source === "upsell" });
 
-  const shown = reportPhotos(report, input.photos)
-    .filter((p) => !leaveOut.has(p.id))
-    .map((p) => ({ id: p.id, tag: p.tag, caption: p.caption.trim(), url: p.url }));
+  const kept = reportPhotos(report, input.photos).filter((p) => !leaveOut.has(p.id));
+  const asDoc = (p: TicketPhoto): JobReportPhoto => ({ id: p.id, tag: p.tag, caption: p.caption.trim(), url: p.url });
+  const shown = kept.map(asDoc);
+  const days = photosByDay(kept.filter((p) => p.tag === "progress")).map((d, i) => ({ title: `Day ${i + 1} · ${d.label}`, photos: d.photos.map(asDoc) }));
   const before = shown.filter((p) => p.tag === "before");
   const after = shown.filter((p) => p.tag === "after");
   const pairs = Array.from({ length: Math.max(before.length, after.length) }, (_, i) => [before[i] ?? null, after[i] ?? null] as [JobReportPhoto | null, JobReportPhoto | null]);
@@ -128,6 +137,7 @@ export function buildJobReport(input: JobReportInput): JobReportDocument {
     notDone: opts.showNotDone ? report.scope.filter((i) => !i.done).map(item) : [],
     note: paragraphs(opts.note),
     pairs,
+    days,
     closing: `Thank you for choosing ${companyName || "us"}. If you have any questions about this work, just reply or give us a call.`,
   };
 }

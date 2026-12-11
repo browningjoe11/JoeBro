@@ -77,7 +77,7 @@ export async function loadPhotoForPdf(url: string): Promise<PdfImage | null> {
 
 /** Reads every photo on the report, a few at a time. */
 export async function loadReportImages(doc: JobReportDocument, load: (url: string) => Promise<PdfImage | null> = loadPhotoForPdf): Promise<Map<string, PdfImage>> {
-  const photos = doc.pairs.flat().filter((p): p is JobReportPhoto => !!p);
+  const photos = [...doc.pairs.flat(), ...doc.days.flatMap((d) => d.photos)].filter((p): p is JobReportPhoto => !!p);
   const out = new Map<string, PdfImage>();
   for (let i = 0; i < photos.length; i += 4) {
     const batch = photos.slice(i, i + 4);
@@ -237,22 +237,43 @@ export function drawJobReport(pdf: JsPDF, doc: JobReportDocument, opts: JobRepor
   }
 
   // ---------- photos ----------
+  const gap = 18;
+  const colW = (width - gap) / 2;
+  const colX = [M, M + colW + gap];
+  const fitIn = (img: PdfImage | undefined, maxH: number, maxW = colW) => {
+    if (!img) return { w: maxW, h: 60 };
+    const r = Math.min(maxW / img.width, maxH / img.height);
+    return { w: img.width * r, h: img.height * r };
+  };
+  /** One photo at (x, y) in its fitted size, with its caption underneath. */
+  const drawPhoto = (p: JobReportPhoto, x: number, s: { w: number; h: number }, cap: string[]) => {
+    const img = images.get(p.id);
+    if (img) {
+      try {
+        pdf.addImage(img.data, img.data.startsWith("data:image/png") ? "PNG" : "JPEG", x, y, s.w, s.h, `photo-${p.id}`, "FAST");
+      } catch {
+        font(9, "normal", MUTED);
+        pdf.text("Photo couldn't be added", x, y + 14);
+      }
+    } else {
+      pdf.setDrawColor(LINE);
+      pdf.setLineWidth(0.75);
+      pdf.rect(x, y, s.w, s.h);
+      font(9, "normal", MUTED);
+      pdf.text("Photo couldn't be loaded", x + 8, y + 32);
+    }
+    font(9, "normal", MUTED);
+    cap.forEach((l, j) => pdf.text(l, x, y + s.h + 12 + j * lineH(9)));
+  };
   if (doc.pairs.length) {
-    const gap = 18;
-    const colW = (width - gap) / 2;
     const maxH = 230;
-    const colX = [M, M + colW + gap];
     const colHeads = () => {
       font(9, "bold", MUTED);
       pdf.text("BEFORE", colX[0], y);
       pdf.text("AFTER", colX[1], y);
       y += 10;
     };
-    const fit = (img: PdfImage | undefined) => {
-      if (!img) return { w: colW, h: 60 };
-      const r = Math.min(colW / img.width, maxH / img.height);
-      return { w: img.width * r, h: img.height * r };
-    };
+    const fit = (img: PdfImage | undefined) => fitIn(img, maxH);
     const measure = (pair: (typeof doc.pairs)[number]) => {
       const sizes = pair.map((p) => (p ? fit(images.get(p.id)) : { w: 0, h: 0 }));
       const caps = pair.map((p) => (p?.caption ? wrap(p.caption, colW) : []));
@@ -273,27 +294,48 @@ export function drawJobReport(pdf: JsPDF, doc: JobReportDocument, opts: JobRepor
           pdf.text(pdfSafe(`No ${i === 0 ? "before" : "after"} photo`), x, y + 14);
           return;
         }
-        const img = images.get(p.id);
-        const s = sizes[i];
-        if (img) {
-          try {
-            pdf.addImage(img.data, img.data.startsWith("data:image/png") ? "PNG" : "JPEG", x, y, s.w, s.h, `photo-${p.id}`, "FAST");
-          } catch {
-            font(9, "normal", MUTED);
-            pdf.text("Photo couldn't be added", x, y + 14);
-          }
-        } else {
-          pdf.setDrawColor(LINE);
-          pdf.setLineWidth(0.75);
-          pdf.rect(x, y, s.w, s.h);
-          font(9, "normal", MUTED);
-          pdf.text("Photo couldn't be loaded", x + 8, y + 32);
-        }
-        font(9, "normal", MUTED);
-        caps[i].forEach((l, j) => pdf.text(l, x, y + s.h + 12 + j * lineH(9)));
+        drawPhoto(p, x, sizes[i], caps[i]);
       });
       y += rowH;
     }
+  }
+
+  // ---------- daily updates ----------
+  if (doc.days.length) {
+    y += 4;
+    // Three across: smaller than the before and after pair, so a week of updates stays a few pages.
+    const per = 3;
+    const gap3 = 14;
+    const cellW = (width - gap3 * (per - 1)) / per;
+    const cellX = Array.from({ length: per }, (_, i) => M + i * (cellW + gap3));
+    const maxH = 150;
+    const rowsOf = (photos: JobReportPhoto[]) => Array.from({ length: Math.ceil(photos.length / per) }, (_, r) => photos.slice(r * per, r * per + per));
+    const measureRow = (row: JobReportPhoto[]) => {
+      const sizes = row.map((p) => fitIn(images.get(p.id), maxH, cellW));
+      const caps = row.map((p) => (p.caption ? wrap(p.caption, cellW) : []));
+      return { sizes, caps, rowH: Math.max(...sizes.map((sz) => sz.h)) + Math.max(0, ...caps.map((c) => c.length)) * lineH(9) + 18 };
+    };
+    const dayHead = (title: string) => {
+      font(10, "bold", INK);
+      pdf.text(pdfSafe(title), M, y);
+      y += 12;
+    };
+    ensure(48 + 12 + measureRow(rowsOf(doc.days[0].photos)[0]).rowH);
+    heading("Daily progress");
+    doc.days.forEach((d, n) => {
+      const rows = rowsOf(d.photos);
+      if (n > 0) {
+        y += 4;
+        ensure(12 + measureRow(rows[0]).rowH);
+      }
+      dayHead(d.title);
+      for (const row of rows) {
+        const { sizes, caps, rowH } = measureRow(row);
+        if (ensure(rowH)) dayHead(`${d.title} (continued)`);
+        row.forEach((p, i) => drawPhoto(p, cellX[i], sizes[i], caps[i]));
+        y += rowH;
+      }
+    });
   }
 
   // ---------- closing ----------
