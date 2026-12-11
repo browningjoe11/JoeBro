@@ -1,0 +1,23 @@
+/* ---------- Installable app (L2c): update note and the install tip on My Day ---------- */
+.pwa-update {
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; justify-content: center;
+  max-width: calc(100vw - 2 * var(--sp-4)); padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow-lg); font-weight: 600;
+}
+
+.pwa-tip {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background: var(--info-soft); color: var(--ink);
+}
+.pwa-tip-icon { width: 48px; height: 48px; border-radius: var(--radius); }
+.pwa-tip-text { display: grid; gap: var(--sp-1); }
+.pwa-tip-text strong { font-size: var(--text-lg); }
+.pwa-tip-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+@media (min-width: 640px) {
+  .pwa-tip { grid-template-columns: auto 1fr auto; }
+  .pwa-tip-actions { grid-column: auto; }
+}

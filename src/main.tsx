@@ -23,9 +23,14 @@ import { supabaseNotices } from "./core/notice";
 import { supabaseMailbox } from "./core/mailbox";
 import { supabaseInvoices } from "./core/invoice";
 import { getSupabase } from "./lib/supabase";
+import { listenForInstallPrompt, registerServiceWorker, UpdateBanner } from "./core/pwa";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/components.css";
+
+// Installable app (L2c): save the app on the phone so it opens with weak or no signal.
+listenForInstallPrompt();
+if (import.meta.env.PROD) registerServiceWorker();
 
 const supabase = getSupabase();
 const auth = supabase ? supabaseAuth(supabase) : null;
@@ -53,5 +58,6 @@ createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <App auth={auth} settings={settings} tickets={tickets} contacts={contacts} calendar={calendar} priceBook={priceBook} crmImport={crmImport} crews={crews} geo={geo} estimates={estimates} signatures={signatures} photos={photos} upsells={upsells} email={email} notices={notices} signing={signing} completion={completion} mailbox={mailbox} invoices={invoices} />
     </BrowserRouter>
+    <UpdateBanner />
   </StrictMode>,
 );

@@ -28,6 +28,16 @@ describe("app shell", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Sales" })).toBeInTheDocument();
   });
 
+  it("opens straight to My Day from the home-screen icon, for roles that have it", async () => {
+    renderAt("/?launch=app", "operations");
+    expect(await screen.findByRole("heading", { level: 1, name: "My Day" })).toBeInTheDocument();
+  });
+
+  it("opens the usual home from the icon for roles without My Day", async () => {
+    renderAt("/?launch=app", "sales");
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+  });
+
   it("hides modules a role can't use and blocks their URLs", () => {
     renderAt("/settings", "technician");
     expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();

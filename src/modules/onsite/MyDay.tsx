@@ -5,7 +5,8 @@ import { useContacts } from "../../core/contacts";
 import { CrewChip, useCrews } from "../../core/crews";
 import { useCurrentUser } from "../../core/currentUser";
 import { ModulePage } from "../../core/ModulePage";
-import { dayStops, directionsUrl, fullAddress, techForLogin, telHref, type DayOwner } from "../../core/onsite";
+import { dayStops, directionsUrl, fullAddress, localDayStore, savedWhen, techForLogin, telHref, type DayOwner, type SavedCrew, type Stop } from "../../core/onsite";
+import { InstallTip, useOnline } from "../../core/pwa";
 import { formatWindow } from "../../core/route";
 import { useTickets, type Stage } from "../../core/tickets";
 import { Badge, Button, SelectField } from "../../ui";
@@ -15,22 +16,7 @@ import { CompleteJobSheet } from "./Completion";
 import { canComplete, openSendBack, useOptionalCompletion, type ReviewDecision } from "../../core/completion";
 import "./myDay.css";
 
-/** Everything a tech needs at one stop: the booking, plus the ticket's customer, scope and site. */
-export interface Stop {
-  event: CalendarEvent;
-  title: string;
-  customer: string;
-  phone: string;
-  address: string;
-  accessNotes: string;
-  scope: string;
-  ticketNumber: number | null;
-  /** The ticket's id, for its photos and added work. */
-  ticketId: string | null;
-  /** The ticket's stage and trade, for onsite upsells. */
-  stage: Stage | null;
-  trade: string;
-}
+export type { Stop } from "../../core/onsite";
 
 const DAY = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
@@ -55,15 +41,27 @@ export function MyDay() {
   const calendar = useCalendar();
   const tickets = useTickets();
   const contacts = useContacts();
-  const { crews, technicians, crewById, loading: crewsLoading } = useCrews();
+  const { crews, technicians, crewById, loading: crewsLoading, error: crewsError } = useCrews();
   const [params, setParams] = useSearchParams();
 
   const me = techForLogin(technicians, userId);
   const activeCrews = crews.filter((c) => c.active);
+  const online = useOnline();
+  // Saved days (L2d) live on this phone, per login.
+  const store = useMemo(() => localDayStore(userId), [userId]);
+  const remembered = useMemo(() => store.lastOwner(), [store]);
+  // With no signal (or while crews are still loading) the crew list isn't there: use the crew My Day showed last time.
+  const crewsReady = !crewsLoading && !crewsError;
   // A signed-in tech always sees their own day. Office roles, and preview mode, pick a crew.
   const lockedToMe = role === "technician" && userId !== null;
   const pickedCrew = params.get("crew");
-  const crewId = lockedToMe ? (me?.crewId ?? null) : (pickedCrew ?? me?.crewId ?? activeCrews[0]?.id ?? null);
+  const crewId = crewsReady
+    ? lockedToMe
+      ? (me?.crewId ?? null)
+      : (pickedCrew ?? me?.crewId ?? activeCrews[0]?.id ?? null)
+    : lockedToMe
+      ? (remembered?.crewId ?? null)
+      : (pickedCrew ?? remembered?.crewId ?? null);
   const owner: DayOwner = useMemo(() => ({ crewId, profileId: lockedToMe ? userId : null }), [crewId, lockedToMe, userId]);
 
   const day = useMemo(() => fromDateKey(params.get("date")) ?? startOfDay(new Date()), [params]);
@@ -71,30 +69,71 @@ export function MyDay() {
   const isToday = sameDay(day, new Date());
 
   const [stops, setStops] = useState<Stop[] | null>(null);
+  /** Where the stops on screen came from: the server, or the copy saved on this phone (while updating, or with no signal). */
+  const [source, setSource] = useState<"live" | "saved" | "offline">("live");
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [nextDay, setNextDay] = useState<Date | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (crewsLoading) return;
     let live = true;
-    setStops(null);
+    const saved = store.load(owner, dayKey);
+    // Show the saved copy at once (instant open on weak signal), then replace it with the server's.
+    setStops(saved?.stops ?? null);
+    setSource(saved ? "saved" : "live");
+    setSavedAt(saved?.savedAt ?? null);
     setNextDay(null);
     setError("");
+    const noSignal = () => {
+      if (!live) return;
+      setSource("offline");
+      setStops(saved?.stops ?? []);
+    };
+    if (!online) {
+      noSignal();
+      return;
+    }
+    if (crewsLoading) return;
     const start = fromDateKey(dayKey)!;
     const end = addDays(start, 1);
+    const todayKey = toDateKey(new Date());
     (async () => {
-      const events = dayStops(await calendar.list(start, end), owner, start, end);
-      const loaded = await Promise.all(events.map((e) => loadStop(e)));
+      const loaded = await loadDay(start);
       if (!live) return;
       setStops(loaded);
+      setSource("live");
+      const copy = store.save(owner, dayKey, loaded, new Date(), todayKey);
+      setSavedAt(copy?.savedAt ?? null);
+      const crew = crewById(owner.crewId);
+      const keep: SavedCrew | null = crew ? { id: crew.id, name: crew.name, color: crew.color } : null;
+      if (crewsReady) store.rememberOwner({ crewId: owner.crewId, crew: keep });
+      // Today's screen also saves tomorrow, so the first stop is there even if the morning starts with no signal.
+      if (dayKey === todayKey && (owner.crewId || owner.profileId)) {
+        loadDay(end).then(
+          (next) => store.save(owner, toDateKey(end), next, new Date(), todayKey),
+          () => undefined,
+        );
+      }
       if (loaded.length === 0 && (owner.crewId || owner.profileId)) {
         const ahead = dayStops(await calendar.list(end, addDays(end, LOOK_AHEAD_DAYS)), owner, end, addDays(end, LOOK_AHEAD_DAYS));
         if (live && ahead[0]) setNextDay(startOfDay(new Date(ahead[0].start)));
       }
-    })().catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
+    })().catch((e) => {
+      if (!live) return;
+      // No signal (or the server can't be reached): fall back to the copy on this phone when there is one.
+      if (saved || looksLikeNoSignal(e)) noSignal();
+      else setError(e instanceof Error ? e.message : String(e));
+    });
     return () => {
       live = false;
     };
+
+    /** One day's stops for the owner, with each ticket's customer, scope and site filled in. */
+    async function loadDay(dayStart: Date): Promise<Stop[]> {
+      const dayEnd = addDays(dayStart, 1);
+      const events = dayStops(await calendar.list(dayStart, dayEnd), owner, dayStart, dayEnd);
+      return Promise.all(events.map((e) => loadStop(e)));
+    }
 
     /** Fills in the ticket's customer, scope and site. A booking with no ticket shows what the booking itself has. */
     async function loadStop(e: CalendarEvent): Promise<Stop> {
@@ -140,7 +179,8 @@ export function MyDay() {
       }
       return stop;
     }
-  }, [calendar, tickets, contacts, owner, dayKey, crewsLoading]);
+    // crewById/crewsReady only feed what gets remembered; re-running on them would reload the day.
+  }, [calendar, tickets, contacts, owner, dayKey, crewsLoading, online, store]);
 
   const go = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -150,7 +190,8 @@ export function MyDay() {
     }
     setParams(next, { replace: true });
   };
-  const crew = crewById(crewId);
+  const crew = crewById(crewId) ?? (remembered?.crew && remembered.crew.id === crewId ? remembered.crew : undefined);
+  const readOnly = source !== "live";
 
   return (
     <ModulePage title="My Day" description="Today's jobs in driving order. Tap Navigate to get directions, or Call to reach the customer.">
@@ -187,27 +228,48 @@ export function MyDay() {
           )}
         </div>
 
+        <InstallTip />
+
+        {source === "live" && savedAt && stops && stops.length > 0 && (
+          <p className="myday-savednote">Saved on this phone for when there's no signal.</p>
+        )}
+        {source === "offline" && savedAt && (
+          <p className="myday-offline" role="status">
+            <strong>No signal.</strong> This is the copy saved on this phone, last updated {savedWhen(savedAt)}. Photos, added work and Mark job complete come back when you have signal.
+          </p>
+        )}
+        {source === "saved" && savedAt && (
+          <p className="myday-saved" role="status" aria-busy="true">
+            Showing the copy saved on this phone ({savedWhen(savedAt)}). Updating…
+          </p>
+        )}
+
         {error && (
           <p className="myday-error" role="alert">
             Couldn't load the day: {error}
           </p>
         )}
 
-        {lockedToMe && !crewsLoading && !me && (
+        {lockedToMe && crewsReady && !me && (
           <p className="myday-empty">Your login isn't linked to a technician yet. Ask the office to link it in Settings → Crews and techs.</p>
         )}
         {lockedToMe && me && !me.crewId && stops?.length === 0 && (
           <p className="myday-hint">You're not on a crew, so only jobs booked to you personally show here.</p>
         )}
 
-        {stops === null && !error ? (
+        {source === "offline" && !savedAt ? (
+          <div className="myday-empty" role="status">
+            <p>No signal, and {isToday ? "today" : DAY.format(day)} isn't saved on this phone.</p>
+            <p className="myday-hint">Open My Day once with signal and today's and tomorrow's jobs are saved for next time.</p>
+          </div>
+        ) : stops === null && !error ? (
           <p className="myday-empty" aria-busy="true">
             Loading the day…
           </p>
         ) : stops && stops.length === 0 ? (
           <div className="myday-empty">
             <p>No jobs booked {isToday ? "today" : `for ${DAY.format(day)}`}.</p>
-            {nextDay && (
+            {nextDay && !readOnly && (
               <Button variant="primary" size="lg" onClick={() => go({ date: toDateKey(nextDay) })}>
                 Next job: {SHORT.format(nextDay)}
               </Button>
@@ -217,7 +279,7 @@ export function MyDay() {
           <ol className="myday-stops" aria-label="Stops in driving order">
             {stops?.map((s, i) => (
               <li key={s.event.id}>
-                <StopCard stop={s} n={i + 1} />
+                <StopCard stop={s} n={i + 1} readOnly={readOnly} />
               </li>
             ))}
           </ol>
@@ -227,7 +289,14 @@ export function MyDay() {
   );
 }
 
-function StopCard({ stop, n }: { stop: Stop; n: number }) {
+/** Browsers report a dropped connection as a TypeError ("Failed to fetch", "Load failed", "NetworkError…"). */
+function looksLikeNoSignal(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  return e instanceof TypeError || /failed to fetch|load failed|networkerror|network request failed/i.test(msg);
+}
+
+/** One stop. `readOnly` is the saved copy (L2d): everything to read, call and navigate, but nothing that needs the server. */
+function StopCard({ stop, n, readOnly = false }: { stop: Stop; n: number; readOnly?: boolean }) {
   const { event: e } = stop;
   const tel = telHref(stop.phone);
   const firstName = stop.customer.split(" ")[0];
@@ -281,25 +350,29 @@ function StopCard({ stop, n }: { stop: Stop; n: number }) {
         </section>
       )}
 
-      {stop.ticketId && (
+      {readOnly && stop.ticketId && (
+        <p className="stop-later">Photos, added work and Mark job complete need signal.</p>
+      )}
+
+      {!readOnly && stop.ticketId && (
         <section className="stop-block" aria-label="Photos">
           <h4>Before and after photos</h4>
           <PhotoBoard ticketId={stop.ticketId} />
         </section>
       )}
 
-      {stop.ticketId && stop.stage && (
+      {!readOnly && stop.ticketId && stop.stage && (
         <section className="stop-block" aria-label="Added work">
           <h4>Added work</h4>
           <UpsellBoard ticketId={stop.ticketId} stage={stop.stage} customer={stop.customer} trade={stop.trade} />
         </section>
       )}
 
-      {e.kind === "job" && stop.ticketId && stop.stage && <StopComplete ticketId={stop.ticketId} stage={stop.stage} title={stop.title} />}
+      {!readOnly && e.kind === "job" && stop.ticketId && stop.stage && <StopComplete ticketId={stop.ticketId} stage={stop.stage} title={stop.title} />}
 
       {stop.ticketNumber !== null && (
         <footer className="stop-foot">
-          <Link to={`/tickets/${stop.ticketNumber}`}>Open ticket #{stop.ticketNumber}</Link>
+          {readOnly ? <span>Ticket #{stop.ticketNumber}</span> : <Link to={`/tickets/${stop.ticketNumber}`}>Open ticket #{stop.ticketNumber}</Link>}
           {tel && <span className="stop-phone">{stop.phone}</span>}
         </footer>
       )}

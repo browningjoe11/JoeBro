@@ -52,3 +52,9 @@
 }
 .stop-sentback { border-left: 4px solid var(--warn); padding-left: var(--sp-3); background: var(--warn-soft); }
 .stop-sentback p { margin: var(--sp-1) 0 0; white-space: pre-wrap; }
+
+/* ---------- Offline My Day (L2d): the copy saved on this phone ---------- */
+.myday-offline { margin: 0; padding: var(--sp-3) var(--sp-4); border-left: 4px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); color: var(--ink); font-size: var(--text-lg); }
+.myday-saved { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--info-soft); color: var(--ink); }
+.myday-savednote { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.stop-later { margin: 0; padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--radius); color: var(--muted); }
