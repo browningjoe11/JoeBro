@@ -1,0 +1,20 @@
+/* ---------- Customer job report sheet ---------- */
+.jobreport { display: grid; gap: var(--sp-4); }
+.jobreport-check { display: flex; align-items: center; gap: var(--sp-2); font-weight: 600; cursor: pointer; }
+.jobreport-check input { width: 20px; height: 20px; accent-color: var(--brand); }
+.jobreport-photos { border: 0; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.jobreport-photos legend { font-weight: 600; margin-bottom: var(--sp-2); padding: 0; }
+.jobreport-count { color: var(--muted); font-weight: 400; margin-left: var(--sp-1); }
+.jobreport-photos ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--sp-3); }
+.jobreport-photo {
+  position: relative; display: grid; gap: var(--sp-1); align-content: start; padding: var(--sp-1);
+  border: 2px solid var(--brand); border-radius: var(--radius); background: var(--surface); cursor: pointer;
+}
+.jobreport-photo input { position: absolute; top: var(--sp-2); left: var(--sp-2); width: 22px; height: 22px; accent-color: var(--brand); }
+.jobreport-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--radius) - 2px); background: var(--line); }
+.jobreport-photo--off { border-color: var(--line); }
+.jobreport-photo--off img { opacity: 0.4; }
+.jobreport-tag { font-size: var(--text-sm); font-weight: 700; }
+.jobreport-cap { font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+.jobreport-done { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--good-soft); color: var(--good); font-weight: 600; }
+.report-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }

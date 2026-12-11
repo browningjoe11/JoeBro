@@ -117,7 +117,7 @@ export async function downloadEstimatePdf(doc: EstimateDocument, fileName: strin
 export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions = {}): void {
   const W = pdf.internal.pageSize.getWidth();
   const H = pdf.internal.pageSize.getHeight();
-  const M = 48; // 2/3 in margins
+  const M = PDF_MARGIN;
   const right = W - M;
   const bottom = H - M - 18; // room for the page footer
   let y = M;
@@ -141,44 +141,11 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
   const lineH = (size: number) => size * 1.35;
 
   // ---------- letterhead ----------
-  let textLeft = M;
-  if (opts.logo) {
-    const box = 56;
-    const r = Math.min(box / opts.logo.width, box / opts.logo.height);
-    const w = opts.logo.width * r;
-    const h = opts.logo.height * r;
-    try {
-      pdf.addImage(opts.logo.data, "PNG", M, y, w, h);
-      textLeft = M + w + 14;
-    } catch {
-      // A logo that won't draw is left off rather than stopping the PDF.
-    }
-  }
-  font(16, "bold");
-  pdf.text(pdfSafe(doc.company.name), textLeft, y + 14);
-  font(9, "normal", MUTED);
-  let cy = y + 30;
-  for (const l of doc.company.lines) {
-    pdf.text(pdfSafe(l), textLeft, cy);
-    cy += lineH(9);
-  }
-  if (doc.company.licenseNumber) {
-    pdf.text(pdfSafe(`DE license ${doc.company.licenseNumber}`), textLeft, cy);
-    cy += lineH(9);
-  }
-
-  // Title block on the right.
   const v = opts.variant;
-  font(22, "bold", ACCENT);
-  pdf.text(pdfSafe(v?.heading ?? "ESTIMATE"), right, y + 18, { align: "right" });
-  font(9, "normal", MUTED);
   const meta = v
     ? [...v.meta, ...(v.stamp ? [v.stamp] : [])]
     : [doc.isDraft ? "Draft, not yet sent" : `No. ${doc.number}`, `Date: ${formatDocDate(doc.date)}`, `Valid until: ${formatDocDate(doc.validUntil)}`];
-  meta.forEach((m, i) => pdf.text(pdfSafe(m), right, y + 34 + i * lineH(9), { align: "right" }));
-  y = Math.max(cy, y + 34 + meta.length * lineH(9), y + 60) + 10;
-  rule(y, ACCENT, 1.5);
-  y += 18;
+  y = drawLetterhead(pdf, { company: doc.company, heading: v?.heading ?? "ESTIMATE", meta, logo: opts.logo });
 
   // ---------- prepared for ----------
   font(8, "bold", MUTED);
@@ -302,7 +269,7 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
     y += 4;
   }
 
-  if (v && !v.signature) return finish(pdf, doc, v.footer, M, right, H, font);
+  if (v && !v.signature) return finish(pdf, doc, v.footer);
   ensure(44);
   y += 22;
   const half = (right - M) / 2;
@@ -314,25 +281,93 @@ export function drawEstimate(pdf: JsPDF, doc: EstimateDocument, opts: PdfOptions
   pdf.text("Customer signature", M, y + 12);
   pdf.text("Date", M + half + 20, y + 12);
 
-  finish(pdf, doc, doc.isDraft ? "Draft estimate" : `Estimate ${doc.number}`, M, right, H, font);
+  finish(pdf, doc, doc.isDraft ? "Draft estimate" : `Estimate ${doc.number}`);
 }
 
 /** Footer on every page, and the file's title. */
-function finish(
-  pdf: JsPDF,
-  doc: EstimateDocument,
-  label: string,
-  M: number,
-  right: number,
-  H: number,
-  font: (size: number, style?: "normal" | "bold", color?: string) => void,
-): void {
+function finish(pdf: JsPDF, doc: EstimateDocument, label: string): void {
+  drawFooters(pdf, { companyName: doc.company.name, label, title: `${doc.title} - ${label}` });
+}
+
+/** Page margin every Joebros PDF uses (2/3 in). */
+export const PDF_MARGIN = 48;
+
+export interface LetterheadInput {
+  company: { name: string; lines: string[]; licenseNumber: string };
+  /** "ESTIMATE", "INVOICE", "JOB REPORT" */
+  heading: string;
+  /** Lines under the heading on the right. */
+  meta: string[];
+  logo?: PdfOptions["logo"];
+}
+
+/**
+ * The letterhead shared by every customer PDF: logo and company on the left, the heading and
+ * its meta lines on the right, then the accent rule. Returns where the page continues.
+ */
+export function drawLetterhead(pdf: JsPDF, input: LetterheadInput): number {
+  const W = pdf.internal.pageSize.getWidth();
+  const M = PDF_MARGIN;
+  const right = W - M;
+  const lineH = (size: number) => size * 1.35;
+  const font = (size: number, style: "normal" | "bold" = "normal", color = INK) => {
+    pdf.setFont("helvetica", style);
+    pdf.setFontSize(size);
+    pdf.setTextColor(color);
+  };
+  const y = M;
+  let textLeft = M;
+  if (input.logo) {
+    const box = 56;
+    const r = Math.min(box / input.logo.width, box / input.logo.height);
+    const w = input.logo.width * r;
+    const h = input.logo.height * r;
+    try {
+      pdf.addImage(input.logo.data, "PNG", M, y, w, h);
+      textLeft = M + w + 14;
+    } catch {
+      // A logo that won't draw is left off rather than stopping the PDF.
+    }
+  }
+  font(16, "bold");
+  pdf.text(pdfSafe(input.company.name), textLeft, y + 14);
+  font(9, "normal", MUTED);
+  let cy = y + 30;
+  for (const l of input.company.lines) {
+    pdf.text(pdfSafe(l), textLeft, cy);
+    cy += lineH(9);
+  }
+  if (input.company.licenseNumber) {
+    pdf.text(pdfSafe(`DE license ${input.company.licenseNumber}`), textLeft, cy);
+    cy += lineH(9);
+  }
+  font(22, "bold", ACCENT);
+  pdf.text(pdfSafe(input.heading), right, y + 18, { align: "right" });
+  font(9, "normal", MUTED);
+  input.meta.forEach((m, i) => pdf.text(pdfSafe(m), right, y + 34 + i * lineH(9), { align: "right" }));
+  const end = Math.max(cy, y + 34 + input.meta.length * lineH(9), y + 60) + 10;
+  pdf.setDrawColor(ACCENT);
+  pdf.setLineWidth(1.5);
+  pdf.line(M, end, right, end);
+  return end + 18;
+}
+
+/** "Company · label" and "Page i of n" at the foot of every page, and the file's title. */
+export function drawFooters(pdf: JsPDF, input: { companyName: string; label: string; title: string }): void {
+  const W = pdf.internal.pageSize.getWidth();
+  const H = pdf.internal.pageSize.getHeight();
+  const M = PDF_MARGIN;
   const pages = pdf.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     pdf.setPage(i);
-    font(8, "normal", MUTED);
-    pdf.text(pdfSafe(`${doc.company.name} · ${label}`), M, H - M + 6);
-    pdf.text(`Page ${i} of ${pages}`, right, H - M + 6, { align: "right" });
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+    pdf.setTextColor(MUTED);
+    pdf.text(pdfSafe(`${input.companyName} · ${input.label}`), M, H - M + 6);
+    pdf.text(`Page ${i} of ${pages}`, W - M, H - M + 6, { align: "right" });
   }
-  pdf.setProperties({ title: pdfSafe(`${doc.title} - ${label}`), author: pdfSafe(doc.company.name), creator: "Joebros app" });
+  pdf.setProperties({ title: pdfSafe(input.title), author: pdfSafe(input.companyName), creator: "Joebros app" });
 }
+
+/** The colors every customer PDF draws with (they match the --paper-* tokens). */
+export const PDF_COLORS = { ink: INK, muted: MUTED, line: LINE, accent: ACCENT } as const;
