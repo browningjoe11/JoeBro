@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AccountPendingScreen, AuthProvider, LoadingScreen, LoginPage, useAuth, type AuthClient } from "./core/auth";
 import { Layout, type Account } from "./core/Layout";
 import { ContactsProvider, memoryContacts, type ContactsBackend } from "./core/contacts";
@@ -24,6 +24,7 @@ import { memoryNotices, NoticeProvider, type NoticeBackend } from "./core/notice
 import { buildScope, CompletionProvider, memoryCompletion, type CompletionBackend } from "./core/completion";
 import { InvoicesProvider, memoryInvoices, type InvoicesBackend } from "./core/invoice";
 import { MODULES, modulesFor } from "./modules/registry";
+import { clearOfflineDays } from "./core/onsite";
 
 interface AppProps {
   /** Sign-in service. Without one the app runs in preview mode: no sign-in, pick a role to look around. */
@@ -119,7 +120,11 @@ function SignedInApp({ backends }: { backends: Backends }) {
     name: profile.fullName,
     email: profile.email ?? session?.email ?? null,
     role: profile.role,
-    onSignOut: () => void signOut(),
+    onSignOut: () => {
+      // Saved My Day copies hold customer details: they go with the login.
+      clearOfflineDays();
+      void signOut();
+    },
   };
   return (
     <WithData
@@ -280,7 +285,11 @@ function AppRoutes({ role, account, preview }: { role: Role; account?: Account; 
     document.title = company.name;
   }, [company.name]);
   const landing = modules.find((m) => m.homeFor?.includes(role)) ?? modules[0];
-  const home = landing ? `/${landing.id}` : "/";
+  // Opened from the home-screen icon (L2c): go straight to My Day when the role has it.
+  // Only on launch: the start URL carries ?launch=app, which the redirect drops, so the logo still goes to the usual home.
+  const { search } = useLocation();
+  const myDay = new URLSearchParams(search).get("launch") === "app" ? modules.find((m) => m.id === "onsite") : undefined;
+  const home = myDay ? "/onsite" : landing ? `/${landing.id}` : "/";
 
   return (
     <Routes>
