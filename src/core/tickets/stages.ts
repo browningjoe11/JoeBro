@@ -7,6 +7,7 @@ export type Stage =
   | "estimating"
   | "estimate_sent"
   | "signed"
+  | "materials"
   | "scheduling"
   | "scheduled"
   | "onsite"
@@ -22,6 +23,7 @@ export const PIPELINE: readonly Stage[] = [
   "estimating",
   "estimate_sent",
   "signed",
+  "materials",
   "scheduling",
   "scheduled",
   "onsite",
@@ -38,6 +40,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
   estimating: "Estimating",
   estimate_sent: "Estimate sent",
   signed: "Signed",
+  materials: "Materials",
   scheduling: "Scheduling",
   scheduled: "Scheduled",
   onsite: "Onsite",
@@ -54,6 +57,7 @@ export const STAGE_PHASE: Record<Stage, "Sales" | "Operations" | "Review" | "Clo
   estimating: "Sales",
   estimate_sent: "Sales",
   signed: "Sales",
+  materials: "Operations",
   scheduling: "Operations",
   scheduled: "Operations",
   onsite: "Operations",
@@ -81,7 +85,9 @@ export const DEFAULT_TRANSITIONS: readonly Transition[] = [
   { from: "estimating", to: "estimate_sent", label: "Send estimate" },
   { from: "estimate_sent", to: "estimating", label: "Revise estimate" },
   { from: "estimate_sent", to: "signed", label: "Mark signed" },
+  { from: "signed", to: "materials", label: "Order materials" },
   { from: "signed", to: "scheduling", label: "Start scheduling" },
+  { from: "materials", to: "scheduling", label: "Start scheduling" },
   { from: "scheduling", to: "scheduled", label: "Confirm schedule" },
   { from: "scheduled", to: "scheduling", label: "Reschedule" },
   { from: "scheduled", to: "onsite", label: "Start job" },
@@ -104,9 +110,9 @@ export function canEditStage(role: Role, stage: Stage): boolean {
     case "admin":
       return true;
     case "sales":
-      return ["lead", "site_visit", "estimating", "estimate_sent", "signed", "lost"].includes(stage);
+      return ["lead", "site_visit", "estimating", "estimate_sent", "signed", "materials", "lost"].includes(stage);
     case "operations":
-      return ["signed", "scheduling", "scheduled", "onsite", "review", "lost"].includes(stage);
+      return ["signed", "materials", "scheduling", "scheduled", "onsite", "review", "lost"].includes(stage);
     case "technician":
       return ["scheduled", "onsite", "review"].includes(stage);
     case "reviewer":

@@ -62,7 +62,7 @@ export interface SignInput {
 
 export interface SignResult {
   record: SignedRecord;
-  /** True when the ticket moved on to Operations (Scheduling). */
+  /** True when the ticket moved on to Operations (Materials). */
   moved: boolean;
 }
 

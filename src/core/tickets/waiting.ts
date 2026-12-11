@@ -32,6 +32,7 @@ export const STAGE_NEXT_ACTION: Record<Stage, NextAction | null> = {
   estimating: { role: "sales", label: "Estimate to write" },
   estimate_sent: { role: "sales", label: "Signature to chase" },
   signed: { role: "operations", label: "Job to schedule" },
+  materials: { role: "operations", label: "Materials to order" },
   scheduling: { role: "operations", label: "Date to confirm" },
   scheduled: { role: "technician", label: "Job to start" },
   onsite: { role: "technician", label: "Job to finish" },

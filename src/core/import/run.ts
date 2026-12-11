@@ -19,7 +19,7 @@ export async function runImport(backend: ImportBackend, text: string, filename: 
       properties: { ...empty },
       tickets: { ...empty },
       notes: { ...empty },
-      stages: { lead: 0, site_visit: 0, estimating: 0, estimate_sent: 0, signed: 0, scheduling: 0, scheduled: 0, onsite: 0, review: 0, invoicing: 0, paid: 0, lost: 0 },
+      stages: { lead: 0, site_visit: 0, estimating: 0, estimate_sent: 0, signed: 0, materials: 0, scheduling: 0, scheduled: 0, onsite: 0, review: 0, invoicing: 0, paid: 0, lost: 0 },
       contactRows: [],
       ticketRows: [],
       issues: [],

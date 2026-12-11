@@ -15,7 +15,7 @@ type Row = Invoice & { ticket: TicketSummary | undefined; state: InvoiceState };
 type Ready = { ticket: TicketSummary; part: PartStatus | null };
 
 /** Stages where a payment schedule part can come due. */
-const SCHEDULE_STAGES: readonly Stage[] = ["signed", "scheduling", "scheduled", "onsite", "review", "invoicing"];
+const SCHEDULE_STAGES: readonly Stage[] = ["signed", "materials", "scheduling", "scheduled", "onsite", "review", "invoicing"];
 
 
 /** /invoicing: approved jobs waiting for an invoice, then every invoice. */

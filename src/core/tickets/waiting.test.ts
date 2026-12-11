@@ -33,7 +33,7 @@ const stagesOf = (ts: TicketSummary[]) => ts.map((t) => t.stage).sort();
 describe("which tickets wait on which role", () => {
   it("lists exactly the tickets waiting on each role", () => {
     expect(stagesOf(waitingOn("sales", everyStage, now))).toEqual(["estimate_sent", "estimating", "lead", "site_visit"]);
-    expect(stagesOf(waitingOn("operations", everyStage, now))).toEqual(["scheduling", "signed"]);
+    expect(stagesOf(waitingOn("operations", everyStage, now))).toEqual(["materials", "scheduling", "signed"]);
     expect(stagesOf(waitingOn("technician", everyStage, now))).toEqual(["onsite", "scheduled"]);
     expect(stagesOf(waitingOn("reviewer", everyStage, now))).toEqual(["invoicing", "review"]);
   });

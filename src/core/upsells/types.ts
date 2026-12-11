@@ -90,7 +90,7 @@ export interface UpsellsBackend {
 // ---------- rules ----------
 
 /** Stages where a crew is on the job (or about to be), so onsite work can be added. Mirrors approve_upsells. */
-export const UPSELL_STAGES: readonly Stage[] = ["signed", "scheduling", "scheduled", "onsite"];
+export const UPSELL_STAGES: readonly Stage[] = ["signed", "materials", "scheduling", "scheduled", "onsite"];
 export const canUpsell = (stage: Stage) => UPSELL_STAGES.includes(stage);
 
 export const NOTE_MAX = 500;

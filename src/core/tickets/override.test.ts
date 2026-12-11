@@ -8,7 +8,7 @@ describe("admin status override rules", () => {
   it("offers every other stage", () => {
     const t = overrideTargets("onsite");
     expect(t).not.toContain("onsite");
-    expect(t).toHaveLength(11);
+    expect(t).toHaveLength(12);
     expect(t.at(-1)).toBe("lost");
   });
 

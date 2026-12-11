@@ -38,7 +38,7 @@ const ORDER: Record<Milestone, number> = { signed: 0, start: 1, completion: 2 };
 
 /** Ticket stages from which a milestone counts as reached (mirrors invoices_before_insert). */
 export const MILESTONE_STAGES: Record<Milestone, readonly Stage[]> = {
-  signed: ["signed", "scheduling", "scheduled", "onsite", "review", "invoicing"],
+  signed: ["signed", "materials", "scheduling", "scheduled", "onsite", "review", "invoicing"],
   start: ["onsite", "review", "invoicing"],
   completion: ["invoicing"],
 };

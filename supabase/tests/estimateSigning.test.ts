@@ -131,13 +131,13 @@ describe("signing", () => {
     const row = await db.query<{ status: string; signer_name: string; signer_device: string; signed_at: string }>("select * from signing_requests where token = $1", [token]);
     expect(row.rows[0]).toMatchObject({ status: "signed", signer_name: "Dana Whitfield", signer_device: "Test browser" });
     const t = await db.query<{ stage: string }>("select stage from tickets where id = $1", [DECK]);
-    expect(t.rows[0].stage).toBe("scheduling");
+    expect(t.rows[0].stage).toBe("materials");
     const ev = await db.query<{ kind: string; to_stage: string | null; data: Record<string, unknown> }>(
       "select kind, to_stage, data from ticket_events where ticket_id = $1 and kind in ('signed', 'stage_changed') order by created_at, kind",
       [DECK],
     );
     expect(ev.rows.find((e) => e.kind === "signed")?.data).toMatchObject({ signer: "Dana Whitfield", version: 1, ip: "203.0.113.9" });
-    expect(ev.rows.filter((e) => e.kind === "stage_changed").map((e) => e.to_stage)).toEqual(["signed", "scheduling"]);
+    expect(ev.rows.filter((e) => e.kind === "stage_changed").map((e) => e.to_stage)).toEqual(["signed", "materials"]);
   });
 
   it("can't be signed twice or changed through the API", async () => {
