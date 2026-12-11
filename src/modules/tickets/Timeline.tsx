@@ -62,7 +62,7 @@ export function Timeline<E extends TicketEvent>({ events, people, context, empty
         return (
           <>
             {e.data.override === true ? "changed the status" : "moved it"} from <strong>{STAGE_LABELS[e.fromStage as Stage]}</strong> to <strong>{STAGE_LABELS[e.toStage as Stage]}</strong>
-            {e.data.override === true && " (admin override)"}
+            {e.data.override === true && " (direct change)"}
             {typeof e.data.lost_reason === "string" && e.data.lost_reason ? (
               <span className="timeline-quote">Reason: {e.data.lost_reason}</span>
             ) : (

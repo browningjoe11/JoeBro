@@ -128,11 +128,14 @@ describe("ticket detail", () => {
     ]);
   });
 
-  it("lets an admin change the status directly and logs it as an override", async () => {
+  it("changes the status directly with a status button and logs it", async () => {
     open("/tickets/1004");
     await userEvent.click(await screen.findByRole("button", { name: "Change status…" }));
     const sheet = screen.getByRole("dialog", { name: "Change status" });
-    await userEvent.selectOptions(within(sheet).getByRole("combobox", { name: "New status" }), "Scheduled");
+    const picker = within(sheet).getByRole("group", { name: "New status" });
+    expect(within(picker).getByRole("button", { name: "Lead (now)" })).toBeDisabled();
+    await userEvent.click(within(picker).getByRole("button", { name: "Scheduled" }));
+    expect(within(picker).getByRole("button", { name: "Scheduled" })).toHaveAttribute("aria-pressed", "true");
     expect(within(sheet).getByRole("list", { name: "Skipped by this change" })).toHaveTextContent(/No crew booking is made/);
     await userEvent.type(within(sheet).getByRole("textbox", { name: "Reason (optional)" }), "Booked by phone");
     await userEvent.click(within(sheet).getByRole("button", { name: "Move to Scheduled" }));
@@ -140,13 +143,12 @@ describe("ticket detail", () => {
     await waitFor(() => expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Scheduled"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const entry = await within(activity()).findByText(/changed the status/);
-    expect(entry).toHaveTextContent("Preview admin changed the status from Lead to Scheduled (admin override)Reason: Booked by phone");
+    expect(entry).toHaveTextContent("Preview admin changed the status from Lead to Scheduled (direct change)Reason: Booked by phone");
   });
 
-  it("only shows Change status to admins", async () => {
+  it("shows Change status to other roles too", async () => {
     open("/tickets/1004", "sales");
-    await screen.findByRole("heading", { level: 1, name: "#1004 Fence repair" });
-    expect(screen.queryByRole("button", { name: "Change status…" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Change status…" })).toBeInTheDocument();
   });
 
   it("asks for a reason to mark a job lost, and can reopen it", async () => {

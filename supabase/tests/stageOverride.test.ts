@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Checks the admin status override: admins can put a ticket in any stage with admin_set_stage, nobody else can, and the normal rules still hold outside it.
+// Checks the direct status change: any active user who can see a ticket can put it in any stage with admin_set_stage, and the normal rules still hold outside it.
 import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -88,7 +88,7 @@ const stageOf = (tx: Transaction) => tx.query<{ stage: string }>("select stage f
 const override = (tx: Transaction, target: string, reason: string | null = null) =>
   tx.query("select admin_set_stage($1, $2::ticket_stage, $3)", [BATH, target, reason]);
 
-describe("admin status override", () => {
+describe("direct status change", () => {
   it("lets an admin jump to any stage and logs it with the reason", async () => {
     await setStage("lead");
     await as("admin", async (tx) => {
@@ -142,13 +142,25 @@ describe("admin status override", () => {
     });
   });
 
-  it("is refused for every other role", async () => {
+  it("lets every active role change a ticket it can see", async () => {
     await setStage("onsite");
-    for (const who of ["sales", "operations", "technician", "reviewer"] as const) {
+    for (const who of ["sales", "operations", "reviewer"] as const) {
       await as(who, async (tx) => {
-        await expect(override(tx, "review")).rejects.toThrow(/Only an admin/);
+        await override(tx, "review");
+        expect(await stageOf(tx)).toBe("review");
       });
     }
+  });
+
+  it("refuses inactive accounts and tickets the person can't see", async () => {
+    await setStage("onsite");
+    await as("newcomer", async (tx) => {
+      await expect(override(tx, "review")).rejects.toThrow(/active account/);
+    });
+    // The bathroom job isn't assigned to or booked for the tech's crew.
+    await as("technician", async (tx) => {
+      await expect(override(tx, "review")).rejects.toThrow(/no longer exists/);
+    });
   });
 
   it("leaves the normal move rules in place for plain updates, even for admins", async () => {

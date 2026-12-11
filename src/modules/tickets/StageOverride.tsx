@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import {
+  ALL_STAGES,
   overrideCaveats,
   overrideNeedsReason,
   overrideTargets,
   STAGE_LABELS,
   type Stage,
 } from "../../core/tickets";
-import { Button, SelectField, Sheet, TextAreaField } from "../../ui";
+import { Button, Sheet, TextAreaField } from "../../ui";
 
-/** Admin escape hatch: put a ticket in any status without the usual step. */
+/** Put a ticket in any status without the usual step: one button per status. */
 export function StageOverrideSheet({
   open,
   from,
@@ -76,15 +77,22 @@ export function StageOverrideSheet({
       >
         <p className="settings-help">
           Now at <strong>{STAGE_LABELS[from]}</strong>. This sets the status directly and skips the usual step. The
-          activity log shows it as an admin change.
+          activity log shows it as a direct change.
         </p>
-        <SelectField label="New status" value={to} onChange={(e) => setTo(e.target.value as Stage)}>
-          {targets.map((s) => (
-            <option key={s} value={s}>
-              {STAGE_LABELS[s]}
-            </option>
+        <div className="status-picker" role="group" aria-label="New status">
+          {ALL_STAGES.map((s) => (
+            <Button
+              key={s}
+              size="sm"
+              variant={s === to ? "primary" : "secondary"}
+              aria-pressed={s === to}
+              disabled={s === from}
+              onClick={() => setTo(s)}
+            >
+              {s === from ? `${STAGE_LABELS[s]} (now)` : STAGE_LABELS[s]}
+            </Button>
           ))}
-        </SelectField>
+        </div>
         {caveats.length > 0 && (
           <ul className="override-caveats" aria-label="Skipped by this change">
             {caveats.map((c) => (

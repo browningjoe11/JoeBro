@@ -213,6 +213,7 @@ h1, h2, h3 { font-family: var(--f-display); letter-spacing: 0.01em; line-height:
 .ticket-lost { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--bad-soft); color: var(--bad); }
 .ticket-moves { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .ticket-override { margin: var(--sp-2) 0 0; }
+.status-picker { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .override-caveats { margin: 0; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-6); border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--ink); font-size: var(--text-sm); display: grid; gap: var(--sp-1); }
 .btn.btn--danger-text { color: var(--bad); background: none; border-color: transparent; }
 .btn.btn--danger-text:hover { background: var(--bad-soft); }

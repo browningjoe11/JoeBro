@@ -1,9 +1,12 @@
 import type { Role } from "../modules";
 import { ALL_STAGES, PIPELINE, type Stage } from "./stages";
 
-/** Only admins may put a ticket in any stage directly (public.admin_set_stage checks the same). */
-export function canOverrideStage(role: Role): boolean {
-  return role === "admin";
+/**
+ * Who may put a ticket in any stage directly. For now everyone (Joe, 2026-12-10);
+ * public.admin_set_stage checks the same: any active user who can see the ticket.
+ */
+export function canOverrideStage(_role: Role): boolean {
+  return true;
 }
 
 /** Every stage except the one the ticket is in, in pipeline order with Lost last. */
