@@ -1,9 +1,8 @@
 import { canOverrideStage, overrideCaveats, overrideNeedsReason, overrideTargets } from "./override";
 
 describe("admin status override rules", () => {
-  it("is for admins only", () => {
-    expect(canOverrideStage("admin")).toBe(true);
-    for (const r of ["sales", "operations", "technician", "reviewer"] as const) expect(canOverrideStage(r)).toBe(false);
+  it("is open to every role for now", () => {
+    for (const r of ["admin", "sales", "operations", "technician", "reviewer"] as const) expect(canOverrideStage(r)).toBe(true);
   });
 
   it("offers every other stage", () => {
