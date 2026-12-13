@@ -52,7 +52,7 @@ const changed = (tx: Transaction, sql: string, params: unknown[] = []) => tx.que
 describe("company settings", () => {
   it("starts with one row named for the company and default dropdown lists", async () => {
     const { rows: company } = await db.query<{ name: string }>("select name from company_settings");
-    expect(company).toEqual([{ name: "Joebros Contracting Services" }]);
+    expect(company).toEqual([{ name: "Rays FIXITOL" }]);
     const { rows: lists } = await db.query<{ list: string; n: number }>("select list, count(*)::int n from option_lists group by list order by list");
     expect(lists.map((l) => l.list)).toEqual(["lead_source", "trade"]);
     expect(lists.every((l) => l.n >= 5)).toBe(true);

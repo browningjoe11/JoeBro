@@ -75,7 +75,7 @@ describe("Paid and review request", () => {
     expect(s.email.reviews).toHaveLength(1);
     expect(s.email.reviews[0]).toMatchObject({ auto: true, method: "sent", to: "dana.whitfield@example.com" });
     const out = s.email.outbox[0] as { body: string; subject: string; html: string };
-    expect(out.subject).toBe("Thank you from Joebros Contracting Services");
+    expect(out.subject).toBe("Thank you from Rays FIXITOL");
     expect(out.body).toMatch(/^Hi Dana,/);
     expect(out.body).toContain("your Rebuild 12×16 back deck at 118 Fox Hall Dr, Dover");
     expect(out.body).toContain(LINK);

@@ -33,7 +33,7 @@ describe("signature HTML", () => {
   it("lays out name, title with company, contact links, license and closing line", () => {
     const el = doc(renderSignatureHtml(joe, company, { logoUrl: "https://cdn.example.com/logo.png" }));
     expect(el.textContent).toContain("Joe Browning");
-    expect(el.textContent).toContain("Owner · Joebros Contracting Services");
+    expect(el.textContent).toContain("Owner · Rays FIXITOL");
     expect(el.textContent).toContain("Delaware business license #2026601234");
     expect(el.textContent).toContain("Licensed and insured");
     const hrefs = [...el.querySelectorAll("a")].map((a) => a.getAttribute("href"));
@@ -49,7 +49,7 @@ describe("signature HTML", () => {
     expect(img.getAttribute("src")).toBe("https://cdn.example.com/logo.png");
     expect(img.getAttribute("width")).toBe("72");
     expect(img.getAttribute("height")).toBe("72");
-    expect(img.getAttribute("alt")).toBe("Joebros Contracting Services");
+    expect(img.getAttribute("alt")).toBe("Rays FIXITOL");
   });
 
   it("leaves out the logo, office phone, website and license when switched off or missing", () => {
@@ -84,7 +84,7 @@ describe("signature HTML", () => {
     expect(renderSignatureText(joe, company)).toBe(
       [
         "Joe Browning",
-        "Owner · Joebros Contracting Services",
+        "Owner · Rays FIXITOL",
         "Phone: 302-555-0123",
         "Office: (302) 555-0100",
         "Email: joe@joebros.com",

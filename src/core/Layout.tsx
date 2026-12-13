@@ -45,7 +45,7 @@ export function Layout({ modules, account, preview, company }: LayoutProps) {
   }, [narrow]);
 
   const groups = groupModules(modules);
-  const { first, rest } = splitName(company?.name || "Joebros Contracting Services");
+  const { first, rest } = splitName(company?.name || "Rays FIXITOL");
 
   return (
     <div className={`shell${narrow ? " shell--narrow" : ""}${drawerOpen ? " shell--drawer" : ""}`}>
@@ -204,8 +204,12 @@ function readNarrow() {
   }
 }
 
-/** "Joebros Contracting Services" shows as a big "Joebros" over a small "Contracting Services". */
+/**
+ * A one- or two-word name ("Rays FIXITOL") shows whole; a longer one ("Acme Home
+ * Services") shows its first word big over the rest in small type.
+ */
 function splitName(name: string) {
-  const [first, ...rest] = name.trim().split(/\s+/);
-  return { first, rest: rest.join(" ") };
+  const words = name.trim().split(/\s+/);
+  if (words.length <= 2) return { first: words.join(" "), rest: "" };
+  return { first: words[0], rest: words.slice(1).join(" ") };
 }

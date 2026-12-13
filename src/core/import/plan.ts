@@ -121,7 +121,7 @@ export function planImport(parsed: ParsedExport, snap: ImportSnapshot): { action
             severity: "warning",
             entity: "contact",
             label: name,
-            message: "A note on this customer was not copied, because they match someone already in Joebros.",
+            message: "A note on this customer was not copied, because they match someone already in the app.",
           });
         }
       } else {

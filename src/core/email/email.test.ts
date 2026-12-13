@@ -28,7 +28,7 @@ describe("estimate email wording", () => {
     const deck = emailFor("Dana Whitfield", "42 NW Front St, Milford", "Deck rebuild", "Tear out the old deck and build a new composite deck.", deckLines);
     const roof = emailFor("Marcus Reyes", "9 Pilottown Rd, Lewes", "Roof replacement", "Strip the old shingles and install architectural shingles.", roofLines);
 
-    expect(deck.subject).toBe("Your Deck rebuild estimate from Joebros Contracting Services");
+    expect(deck.subject).toBe("Your Deck rebuild estimate from Rays FIXITOL");
     expect(deck.body.text).toMatch(/^Hi Dana,/);
     expect(deck.body.text).toContain("42 NW Front St, Milford");
     expect(deck.body.text).toContain("Tear out the old deck and build a new composite deck.");
@@ -109,7 +109,7 @@ describe("invoice emails (I2)", () => {
     invoice: { number: 1004, title: "Bathroom refresh", notes: "", total: 1500, balance: 1000, dueOn: "2027-01-05" },
     ticket: { customer: "Pat & Sam Lee", site: "9 Elm St, Milford", scope: "Retile the shower." },
     sender: { name: "Joe Browning" },
-    company: { name: "Joebros Contracting Services", phone: "" },
+    company: { name: "Rays FIXITOL", phone: "" },
   };
 
   it("fills the amount due, due date and work done for this customer", () => {
@@ -133,7 +133,7 @@ describe("payment reminders (I3)", () => {
     invoice: { number: 1004, title: "Bathroom refresh", notes: "", total: 1500, balance: 1000, dueOn: "2026-12-13" },
     ticket: { customer: "Pat Lee", site: "9 Elm St, Milford", scope: "Retile the shower." },
     sender: { name: "Joe Browning" },
-    company: { name: "Joebros Contracting Services", phone: "(302) 555-0100" },
+    company: { name: "Rays FIXITOL", phone: "(302) 555-0100" },
   };
 
   it("says how late it is, kindly", () => {

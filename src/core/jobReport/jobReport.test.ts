@@ -49,7 +49,7 @@ const PHOTOS = [
   photo("later", "after", "Taken after the report", "2026-12-05T10:00:00Z"),
 ];
 const TICKET = { number: 1003, title: "Bathroom refresh", customer: "Pat Example", site: "118 Fox Hall Dr, Dover", phone: "302-555-0100", email: "pat@example.com" };
-const company = { ...DEFAULT_COMPANY, name: "Joebros Contracting Services" };
+const company = { ...DEFAULT_COMPANY, name: "Rays FIXITOL" };
 
 const daily = (id: string, caption: string, at: string): TicketPhoto => ({ ...photo(id, "after", caption, at), tag: "progress" });
 const DAILY = [daily("d1", "Framing done", "2026-12-01T21:00:00Z"), daily("d2", "Decking half down", "2026-12-02T21:00:00Z"), daily("d3", "Stairs framed", "2026-12-02T22:00:00Z")];
@@ -110,7 +110,7 @@ describe("customer job report", () => {
     const blob = await jobReportPdf(doc, { images });
     const text = new TextDecoder("latin1").decode(await blob.arrayBuffer());
     expect(text.startsWith("%PDF-")).toBe(true);
-    for (const s of ["JOB REPORT", "Ticket 1003", "Joebros Contracting Services", "Bathroom refresh", "Sam Tech", "Work completed", "Demo old tile", "Still to do", "Fix subfloor (added onsite)", "Keep off the floor for 24 hours.", "BEFORE", "AFTER", "Old floor", "Vanity in", "No before photo"]) {
+    for (const s of ["JOB REPORT", "Ticket 1003", "Rays FIXITOL", "Bathroom refresh", "Sam Tech", "Work completed", "Demo old tile", "Still to do", "Fix subfloor (added onsite)", "Keep off the floor for 24 hours.", "BEFORE", "AFTER", "Old floor", "Vanity in", "No before photo"]) {
       expect(text).toContain(`(${s.replace(/[()]/g, "\\$&")}) Tj`);
     }
     expect(text).toContain("/Subtype /Image");

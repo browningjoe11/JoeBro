@@ -147,7 +147,7 @@ function SetupFrame({ title, children }: { title: string; children: ReactNode })
         <div className="auth-brand">
           <span className="brand-mark" aria-hidden="true" />
           <span className="brand-name">
-            Joebros<small>Contracting Services</small>
+            Rays FIXITOL
           </span>
         </div>
         <h1>{title}</h1>

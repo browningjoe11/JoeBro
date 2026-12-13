@@ -41,7 +41,7 @@ export const MERGE_FIELDS = [
   { key: "estimate_number", label: "Estimate number", sample: "1004-2" },
   { key: "sender_first_name", label: "Your first name", sample: "Joe" },
   { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
-  { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
+  { key: "company_name", label: "Company name", sample: "Rays FIXITOL" },
   { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
   { key: "signing_link", label: "Link for the customer to review and sign online", sample: "https://joebro-8dc.pages.dev/sign/3f9c…" },
 ] as const;
@@ -57,7 +57,7 @@ export const VISIT_MERGE_FIELDS = [
   { key: "visitor_name", label: "Who is coming", sample: "Joe Browning" },
   { key: "sender_first_name", label: "Your first name", sample: "Joe" },
   { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
-  { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
+  { key: "company_name", label: "Company name", sample: "Rays FIXITOL" },
   { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
 ] as const;
 
@@ -79,7 +79,7 @@ export const DAY_NOTICE_FIELDS = [
   { key: "crew_name", label: "Crew name", sample: "Crew A" },
   { key: "sender_first_name", label: "Your first name", sample: "Joe" },
   { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
-  { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
+  { key: "company_name", label: "Company name", sample: "Rays FIXITOL" },
   { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
 ] as const;
 
@@ -96,7 +96,7 @@ export const INVOICE_MERGE_FIELDS = [
   { key: "due_date", label: "Due date", sample: "December 13, 2026" },
   { key: "sender_first_name", label: "Your first name", sample: "Joe" },
   { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
-  { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
+  { key: "company_name", label: "Company name", sample: "Rays FIXITOL" },
   { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
 ] as const;
 
@@ -116,7 +116,7 @@ export const REVIEW_MERGE_FIELDS = [
   { key: "review_link", label: "Your Google review link (Settings, Company profile)", sample: "https://g.page/r/joebros/review" },
   { key: "sender_first_name", label: "Your first name", sample: "Joe" },
   { key: "sender_name", label: "Your full name", sample: "Joe Browning" },
-  { key: "company_name", label: "Company name", sample: "Joebros Contracting Services" },
+  { key: "company_name", label: "Company name", sample: "Rays FIXITOL" },
   { key: "company_phone", label: "Company phone", sample: "(302) 555-0100" },
 ] as const;
 
