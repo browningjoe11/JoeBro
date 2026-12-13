@@ -21,6 +21,10 @@
   --brand-soft: #dcebea;
   --hivis: #e3a400;
   --hivis-soft: #fbf0cf;
+  /* App mark (RF under a roof): a logo keeps its colors in every theme, like public/favicon.svg and the home-screen icons. */
+  --mark-bg: #1f5e5b;
+  --mark-letters: #e3a400;
+  --mark-roof: #ffffff;
 
   /* Status colors (separate from brand) */
   --good: #2e7d4f;
