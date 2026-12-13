@@ -39,7 +39,7 @@ export function UpdateBanner() {
 }
 
 /**
- * "Put Joebros on your home screen" on My Day: Chrome's Install button on
+ * "Put Rays FIXITOL on your home screen" on My Day: Chrome's Install button on
  * Android, the Share > Add to Home Screen steps on iPhone. Hidden once the app
  * is installed, or after "Not now".
  */
@@ -52,7 +52,7 @@ export function InstallTip() {
     <aside className="pwa-tip" aria-label="Install the app">
       <img className="pwa-tip-icon" src="/icons/icon-192.png" alt="" width={48} height={48} />
       <div className="pwa-tip-text">
-        <strong>Put Joebros on your home screen</strong>
+        <strong>Put Rays FIXITOL on your home screen</strong>
         {installPrompt ? (
           <span>It opens straight to My Day and works with weak signal.</span>
         ) : (

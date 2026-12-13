@@ -1,6 +1,6 @@
-# Joebros business app
+# Rays FIXITOL business app
 
-Modular operations app for Joebros Contracting Services (general contracting, Kent and Sussex County, Delaware), built to grow into an ERP.
+Modular operations app for Rays FIXITOL (formerly Joebros Contracting Services; general contracting, Kent and Sussex County, Delaware), built to grow into an ERP.
 
 ## How work is planned
 - The build is split into one-session chunks (F1, F2, ... S1, O1, ...). The roadmap with each chunk's scope, "done when" line and dependencies lives in the project file `/mnt/project-files/erp-plan/joebros-build-roadmap.html` (the `PHASES` array).

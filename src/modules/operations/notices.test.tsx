@@ -47,7 +47,7 @@ describe("day notices", () => {
     await screen.findByText("Sent 1 notice. That job is confirmed.");
     expect(notices.outbox).toHaveLength(1);
     expect(notices.outbox[0]).toMatchObject({ to: "elaine.porter@example.com", noticeDate: toDateKey(thursday), ticketId: "t3", eventId: "ev4" });
-    expect(notices.outbox[0].subject).toMatch(/^Your Joebros Contracting Services crew arrives Thursday, .*, between 8 and 10 AM$/);
+    expect(notices.outbox[0].subject).toMatch(/^Your Rays FIXITOL crew arrives Thursday, .*, between 8 and 10 AM$/);
     expect(notices.outbox[0].html).toContain("Hi Elaine,");
     // The job is confirmed and the ticket moves from Scheduling to Scheduled.
     const [ev] = (await cal.backend.list(thursday, addDays(thursday, 1))).filter((e) => e.id === "ev4");
@@ -64,7 +64,7 @@ describe("day notices", () => {
     expect(await screen.findByText(/Sending from the app isn't switched on yet\./)).toBeInTheDocument();
     const elaine = (await rows.findByText("Elaine Porter")).closest("li")!;
     const link = within(elaine).getByRole("link", { name: "Open in my email app" });
-    expect(link.getAttribute("href")).toMatch(/^mailto:elaine.porter%40example.com\?subject=Your%20Joebros/);
+    expect(link.getAttribute("href")).toMatch(/^mailto:elaine.porter%40example.com\?subject=Your%20Rays%20FIXITOL/);
 
     await userEvent.click(screen.getByRole("button", { name: "Mark 1 notice as sent" }));
     await screen.findByText("Marked as sent: 1 notice. That job is confirmed.");

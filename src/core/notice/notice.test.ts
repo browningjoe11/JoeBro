@@ -70,12 +70,12 @@ describe("notice wording", () => {
       company: { ...DEFAULT_COMPANY, phone: "(302) 555-0100" },
     });
     const m = fillNotice(DEFAULT_DAY_NOTICE_TEMPLATE, values);
-    expect(m.subject).toBe("Your Joebros Contracting Services crew arrives Tuesday, December 1, between 11 AM and 1 PM");
+    expect(m.subject).toBe("Your Rays FIXITOL crew arrives Tuesday, December 1, between 11 AM and 1 PM");
     expect(m.body).toMatch(/^Hi Dana,/);
     expect(m.body).toContain("your Deck rebuild at 118 Fox Hall Dr, Dover on Tuesday, December 1.");
     expect(m.body).toContain("We expect to arrive between 11 AM and 1 PM.");
     expect(m.body).toContain("call us at (302) 555-0100");
-    expect(m.body).toMatch(/Thank you,\nJoe\nJoebros Contracting Services$/);
+    expect(m.body).toMatch(/Thank you,\nJoe\nRays FIXITOL$/);
     expect(m.blank).toEqual([]);
   });
 

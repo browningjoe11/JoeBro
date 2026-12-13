@@ -146,9 +146,9 @@ Deno.serve(async (req) => {
       if (!box) return reply(400, { error: "Connect your Gmail first." });
       await sendViaGmail(box, {
         to: [box.email],
-        subject: "Test from the Joebros app",
-        text: "This test came from the Joebros app. Customer emails you send from the app will come from this address and show in your Sent folder.",
-        html: '<p style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b2826">This test came from the Joebros app. Customer emails you send from the app will come from this address and show in your Sent folder.</p>',
+        subject: "Test from the Rays FIXITOL app",
+        text: "This test came from the Rays FIXITOL app. Customer emails you send from the app will come from this address and show in your Sent folder.",
+        html: '<p style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b2826">This test came from the Rays FIXITOL app. Customer emails you send from the app will come from this address and show in your Sent folder.</p>',
       });
       await db.from("mail_accounts").update({ last_used_at: new Date().toISOString(), last_error: null }).eq("profile_id", userId);
       return reply(200, { sent: true, to: box.email });

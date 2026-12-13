@@ -289,7 +289,7 @@ function finish(pdf: JsPDF, doc: EstimateDocument, label: string): void {
   drawFooters(pdf, { companyName: doc.company.name, label, title: `${doc.title} - ${label}` });
 }
 
-/** Page margin every Joebros PDF uses (2/3 in). */
+/** Page margin every Rays FIXITOL PDF uses (2/3 in). */
 export const PDF_MARGIN = 48;
 
 export interface LetterheadInput {
@@ -366,7 +366,7 @@ export function drawFooters(pdf: JsPDF, input: { companyName: string; label: str
     pdf.text(pdfSafe(`${input.companyName} · ${input.label}`), M, H - M + 6);
     pdf.text(`Page ${i} of ${pages}`, W - M, H - M + 6, { align: "right" });
   }
-  pdf.setProperties({ title: pdfSafe(input.title), author: pdfSafe(input.companyName), creator: "Joebros app" });
+  pdf.setProperties({ title: pdfSafe(input.title), author: pdfSafe(input.companyName), creator: "Rays FIXITOL app" });
 }
 
 /** The colors every customer PDF draws with (they match the --paper-* tokens). */

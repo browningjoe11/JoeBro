@@ -49,7 +49,7 @@ describe("Email an estimate", () => {
     const message = (await within(sheet).findByRole("textbox", { name: /Message/ })) as HTMLTextAreaElement;
     expect(within(sheet).getByRole("textbox", { name: "To" })).toHaveValue("mreyes@example.com");
     // The draft fills once the templates load, which can land just after the boxes appear.
-    await waitFor(() => expect(within(sheet).getByRole("textbox", { name: "Subject" })).toHaveValue("Your Siding replacement estimate from Joebros Contracting Services"));
+    await waitFor(() => expect(within(sheet).getByRole("textbox", { name: "Subject" })).toHaveValue("Your Siding replacement estimate from Rays FIXITOL"));
     expect(message.value).toMatch(/^Hi Marcus,/);
     expect(message.value).toContain("Remove the storm-damaged siding");
     expect(message.value).toContain("$9,800.00");

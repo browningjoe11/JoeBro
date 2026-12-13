@@ -56,10 +56,10 @@ describe("Email an invoice", () => {
     await user.click(await screen.findByRole("button", { name: "Email customer" }));
     const sheet = await screen.findByRole("dialog", { name: `Email invoice ${inv.number} to Dana Whitfield` });
     expect(within(sheet).getByRole("textbox", { name: "To" })).toHaveValue("dana.whitfield@example.com");
-    await waitFor(() => expect(within(sheet).getByRole("textbox", { name: "Subject" })).toHaveValue(`Invoice ${inv.number} from Joebros Contracting Services: Deck rebuild`));
+    await waitFor(() => expect(within(sheet).getByRole("textbox", { name: "Subject" })).toHaveValue(`Invoice ${inv.number} from Rays FIXITOL: Deck rebuild`));
     const message = within(sheet).getByRole("textbox", { name: /Message/ }) as HTMLTextAreaElement;
     expect(message.value).toMatch(/^Hi Dana,/);
-    expect(message.value).toContain("Thank you for choosing Joebros Contracting Services for your Deck rebuild");
+    expect(message.value).toContain("Thank you for choosing Rays FIXITOL for your Deck rebuild");
     expect(message.value).toContain("Tore out the old deck boards.\nRebuilt the deck with composite boards.");
     expect(message.value).toContain(`The amount due is ${money(due)}, due by December 15, 2026.`);
     expect(message.value).toContain("(302) 555-0100");

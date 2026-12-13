@@ -95,7 +95,7 @@ function detailLines(sig: SignatureInput, company: Company): Line[] {
   return lines;
 }
 
-/** "Owner · Joebros Contracting Services", or whichever part is there. */
+/** "Owner · Rays FIXITOL", or whichever part is there. */
 function titleLine(sig: SignatureInput, company: Company) {
   return [sig.title.trim(), company.name.trim()].filter(Boolean).join(" · ");
 }

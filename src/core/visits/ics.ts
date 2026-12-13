@@ -38,7 +38,7 @@ export function visitIcs(v: VisitInvite): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Joebros//Site visits//EN",
+    "PRODID:-//Rays FIXITOL//Site visits//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",

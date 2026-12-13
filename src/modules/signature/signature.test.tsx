@@ -33,7 +33,7 @@ describe("Email signature builder", () => {
 
     // The preview follows every keystroke, with company details from Settings.
     expect(preview()).toHaveTextContent("Joe Browning");
-    expect(preview()).toHaveTextContent("Owner · Joebros Contracting Services");
+    expect(preview()).toHaveTextContent("Owner · Rays FIXITOL");
     expect(preview()).toHaveTextContent("Delaware business license #2026601234");
     expect(within(preview()).getByRole("link", { name: "joe@joebros.com" })).toHaveAttribute("href", "mailto:joe@joebros.com");
 

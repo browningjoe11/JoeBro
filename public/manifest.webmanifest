@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Joebros",
-  "short_name": "Joebros",
-  "description": "Joebros Contracting Services: today's jobs, customers, estimates and scheduling.",
+  "name": "Rays FIXITOL",
+  "short_name": "Rays FIXITOL",
+  "description": "Rays FIXITOL: today's jobs, customers, estimates and scheduling.",
   "start_url": "/?launch=app",
   "scope": "/",
   "display": "standalone",

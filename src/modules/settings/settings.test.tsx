@@ -36,7 +36,7 @@ describe("Settings", () => {
     const name = await screen.findByRole("textbox", { name: "Company name" });
     // Fields stay locked until the saved settings have loaded.
     await waitFor(() => expect(name).toBeEnabled());
-    expect(name).toHaveValue("Joebros Contracting Services");
+    expect(name).toHaveValue("Rays FIXITOL");
     // The loaded profile can land once more after the field unlocks; clear until it stays empty.
     await waitFor(async () => {
       await userEvent.clear(name);

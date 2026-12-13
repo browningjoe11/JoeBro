@@ -64,7 +64,7 @@ describe("site visit confirmation wording", () => {
     ticket: { customer: "Tom Kowalski", site: "77 Elm St, Milford", title: "Fence repair" },
     visit: { start: new Date(2026, 11, 2, 9, 0).toISOString(), end: new Date(2026, 11, 2, 10, 0).toISOString(), visitorName: "" },
     sender: { name: "Joe Browning" },
-    company: { name: "Joebros Contracting Services", phone: "(302) 555-0100" },
+    company: { name: "Rays FIXITOL", phone: "(302) 555-0100" },
     now: new Date(2026, 10, 29),
   });
 
@@ -76,7 +76,7 @@ describe("site visit confirmation wording", () => {
     expect(body.text).toContain("visit to 77 Elm St, Milford on Wednesday, December 2, 9:00 AM to 10:00 AM.");
     expect(body.text).toContain("Joe Browning will come by");
     expect(body.text).toContain("(302) 555-0100");
-    expect(fillTemplate(DEFAULT_VISIT_TEMPLATE.subject, values, VISIT_MERGE_FIELDS).text).toBe("Your site visit with Joebros Contracting Services on Wednesday, December 2");
+    expect(fillTemplate(DEFAULT_VISIT_TEMPLATE.subject, values, VISIT_MERGE_FIELDS).text).toBe("Your site visit with Rays FIXITOL on Wednesday, December 2");
   });
 
   it("flags estimate-only fields as unknown in a visit template", () => {

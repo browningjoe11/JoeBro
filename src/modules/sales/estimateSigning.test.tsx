@@ -84,7 +84,7 @@ describe("E-signature, customer side", () => {
       version: 2,
       date: "2026-11-20T15:00:00Z",
       ticket: { number: 1002, customer: "Marcus Reyes", site: "44 Mill St, Milford" },
-      company: { ...DEFAULT_COMPANY, name: "Joebros Contracting Services", phone: "(302) 555-0100" },
+      company: { ...DEFAULT_COMPANY, name: "Rays FIXITOL", phone: "(302) 555-0100" },
       detail: "summary",
     });
     const req = await signing.create({ ticketId: "t-1002", estimateId: "e-1", version: 2, document: doc, total: doc.total, customerEmail: "mreyes@example.com" });

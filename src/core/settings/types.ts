@@ -89,10 +89,10 @@ export interface SettingsBackend {
   publishLogo(dataUrl: string): Promise<string>;
 }
 
-/** Same wording as the database default (migration 20261129174500). */
+/** Same wording as the database default (migration 20261213040000). */
 export const DEFAULT_INVOICE_TERMS = [
   "Payment is due by the date shown above.",
-  "We accept checks made out to Joebros Contracting Services, cash and bank transfer.",
+  "We accept checks made out to Rays FIXITOL, cash and bank transfer.",
   "Please write the invoice number on your check. Thank you for your business.",
 ].join("\n");
 
@@ -105,7 +105,7 @@ export const DEFAULT_ESTIMATE_TERMS = [
 ].join("\n");
 
 export const DEFAULT_COMPANY: CompanySettings = {
-  name: "Joebros Contracting Services",
+  name: "Rays FIXITOL",
   licenseNumber: "",
   phone: "",
   email: "",

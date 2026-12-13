@@ -63,7 +63,7 @@ describe("Payment reminders", () => {
     // Click 1: Send reminder on the dashboard opens the draft on the invoice page.
     await user.click(within(list).getByRole("link", { name: "Send reminder" }));
     const sheet = await screen.findByRole("dialog", { name: `Payment reminder for invoice ${inv.number} to Dana Whitfield` });
-    await waitFor(() => expect(within(sheet).getByRole("textbox", { name: "Subject" })).toHaveValue(`Reminder: invoice ${inv.number} from Joebros Contracting Services`));
+    await waitFor(() => expect(within(sheet).getByRole("textbox", { name: "Subject" })).toHaveValue(`Reminder: invoice ${inv.number} from Rays FIXITOL`));
     const message = within(sheet).getByRole("textbox", { name: /Message/ }) as HTMLTextAreaElement;
     expect(message.value).toMatch(/^Hi Dana,/);
     expect(message.value).toContain(`friendly reminder that invoice ${inv.number} was due on October 15, 2026, ${late} days ago, and there is a balance of ${money(due)} left on it.`);
