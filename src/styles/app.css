@@ -30,8 +30,10 @@ h1, h2, h3 { font-family: var(--f-display); letter-spacing: 0.01em; line-height:
   padding: 16px 12px; overflow-y: auto;
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 12px; border-bottom: 1px solid var(--line); }
-.brand-mark { flex: none; width: 32px; height: 32px; border-radius: 6px; background: var(--brand); position: relative; }
-.brand-mark::after { content: ""; position: absolute; inset: 9px 7px 8px; background: var(--hivis); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.brand-mark { flex: none; width: 32px; height: 32px; border-radius: 6px; background: var(--mark-bg); position: relative; }
+/* App mark (RF under a roof, 2026-12-13): the roof and letters are masks colored by the --mark-* tokens. public/favicon.svg and public/icons match. */
+.brand-mark::before { content: ""; position: absolute; inset: 0; background: var(--mark-roof); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='white' stroke-width='5'%3E%3Cpath d='M8 29L32 9.5 56 29'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='white' stroke-width='5'%3E%3Cpath d='M8 29L32 9.5 56 29'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.brand-mark::after { content: ""; position: absolute; inset: 0; background: var(--mark-letters); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='white' stroke-width='5'%3E%3Cpath d='M19 54V31.5h7.5a6 6 0 0 1 0 12H19'/%3E%3Cpath d='M25.5 43.5L31.5 54'/%3E%3Cpath d='M38 54V31.5h11M38 42.5h8.5'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='white' stroke-width='5'%3E%3Cpath d='M19 54V31.5h7.5a6 6 0 0 1 0 12H19'/%3E%3Cpath d='M25.5 43.5L31.5 54'/%3E%3Cpath d='M38 54V31.5h11M38 42.5h8.5'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .brand-name { font-family: var(--f-display); font-size: 22px; font-weight: 700; text-transform: uppercase; line-height: 1; display: flex; flex-direction: column; min-width: 0; }
 .brand-name small { font-family: var(--f-body); font-size: 11px; font-weight: 500; text-transform: none; color: var(--muted); margin-top: 3px; white-space: nowrap; }
 
@@ -173,7 +175,6 @@ h1, h2, h3 { font-family: var(--f-display); letter-spacing: 0.01em; line-height:
 .logo-preview { display: grid; place-items: center; width: 88px; height: 88px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--surface-2); }
 .logo-preview img { max-width: 80px; max-height: 80px; object-fit: contain; }
 .logo-preview .brand-mark { width: 48px; height: 48px; }
-.logo-preview .brand-mark::after { inset: 13px 10px 12px; }
 .logo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; flex: 1; }
 .logo-actions .settings-help { flex-basis: 100%; }
 .module-switches { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 var(--sp-5); }
