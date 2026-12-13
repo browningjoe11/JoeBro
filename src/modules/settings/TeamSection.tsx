@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuthIfAny } from "../../core/auth/AuthProvider";
 import { ROLE_LABELS } from "../../core/auth/types";
 import { ALL_ROLES, type Role } from "../../core/modules";
-import { useSettings, type TeamMember } from "../../core/settings";
-import { Badge, Button, DataTable, Section, SelectField, Sheet, TextField, type Column } from "../../ui";
+import { CORE_MODULES, useSettings, type TeamMember } from "../../core/settings";
+import { Badge, Button, CheckChips, DataTable, Section, SelectField, Sheet, TextField, type Column } from "../../ui";
 
 const ROLE_HELP: Record<Role, string> = {
   admin: "Everything, including Settings.",
@@ -31,6 +31,36 @@ function RoleSelect({ value, onChange }: { value: Role; onChange: (r: Role) => v
   );
 }
 
+/**
+ * Pick modules to keep out of one person's menu (e.g. a new admin who shouldn't see Sales yet).
+ * Only modules their role can open are offered; Dashboard and Settings always stay.
+ */
+function HiddenModules({ role, value, onChange }: { role: Role; value: string[]; onChange: (next: string[]) => void }) {
+  const { catalog } = useSettings();
+  const options = catalog
+    .filter((m) => !CORE_MODULES.has(m.id) && m.roles.includes(role))
+    .slice()
+    .sort((a, b) => a.order - b.order)
+    .map((m) => ({ value: m.id, label: m.label }));
+  if (!options.length) return null;
+  return (
+    <CheckChips
+      label="Hide from this person's menu"
+      options={options}
+      value={value.filter((id) => options.some((o) => o.value === id))}
+      onChange={onChange}
+      hint={value.length ? "Ticked modules don't show in their menu." : "Nothing hidden: they see everything their role allows."}
+      info="Only changes their menu. What they may see and change is still decided by their role."
+    />
+  );
+}
+
+/** Menu labels of the modules hidden from someone, for the team list. */
+function useHiddenLabels() {
+  const { catalog } = useSettings();
+  return (ids: string[]) => ids.map((id) => catalog.find((m) => m.id === id)?.label ?? id).join(", ");
+}
+
 export function TeamSection() {
   const { backend } = useSettings();
   const session = useAuthIfAny()?.session ?? null;
@@ -39,6 +69,7 @@ export function TeamSection() {
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<TeamMember | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const hiddenLabels = useHiddenLabels();
 
   const load = useCallback(async () => {
     try {
@@ -61,6 +92,7 @@ export function TeamSection() {
         <span className="team-name">
           <strong>{m.fullName || m.email}</strong>
           {m.fullName && m.email && <small>{m.email}</small>}
+          {m.hiddenModules.length > 0 && <small>Hidden from menu: {hiddenLabels(m.hiddenModules)}</small>}
         </span>
       ),
     },
@@ -116,7 +148,7 @@ export function TeamSection() {
         isSelf={!!editing && editing.id === session?.userId}
         onClose={() => setEditing(null)}
         onResend={async (m) => {
-          await backend.invite({ email: m.email ?? "", fullName: m.fullName, role: m.role });
+          await backend.invite({ email: m.email ?? "", fullName: m.fullName, role: m.role, hiddenModules: m.hiddenModules });
           setEditing(null);
           setNotice(`Invite sent again to ${m.email}.`);
         }}
@@ -135,6 +167,7 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<Role>("technician");
+  const [hidden, setHidden] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -143,6 +176,7 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
       setEmail("");
       setFullName("");
       setRole("technician");
+      setHidden([]);
       setError(null);
     }
   }, [open]);
@@ -154,7 +188,7 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
     setBusy(true);
     setError(null);
     try {
-      await backend.invite({ email: addr, fullName: fullName.trim(), role });
+      await backend.invite({ email: addr, fullName: fullName.trim(), role, hiddenModules: hidden });
       await onDone(addr);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -191,6 +225,7 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
           autoComplete="off"
         />
         <RoleSelect value={role} onChange={setRole} />
+        <HiddenModules role={role} value={hidden} onChange={setHidden} />
         <p className="settings-help">Free email allows only a few invites per hour. If one doesn't arrive, wait and use Resend.</p>
       </form>
     </Sheet>
@@ -214,6 +249,7 @@ function EditSheet({
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<Role>("technician");
   const [active, setActive] = useState(true);
+  const [hidden, setHidden] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -222,6 +258,7 @@ function EditSheet({
       setFullName(member.fullName);
       setRole(member.role);
       setActive(member.active);
+      setHidden(member.hiddenModules);
       setError(null);
     }
   }, [member]);
@@ -254,7 +291,7 @@ function EditSheet({
             onClick={() =>
               member &&
               void run(async () => {
-                await backend.updateMember(member.id, { fullName, role, active });
+                await backend.updateMember(member.id, { fullName, role, active, hiddenModules: hidden });
                 await onSaved();
               })
             }
@@ -269,6 +306,7 @@ function EditSheet({
           <p className="settings-help">{member.email}</p>
           <TextField label="Name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
           <RoleSelect value={role} onChange={setRole} />
+          <HiddenModules role={role} value={hidden} onChange={setHidden} />
           <label className="check-row">
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} disabled={isSelf} />
             <span>

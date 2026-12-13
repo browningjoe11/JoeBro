@@ -97,12 +97,40 @@ describe("Settings", () => {
     await userEvent.click(within(sheet).getByRole("button", { name: "Send invite" }));
 
     expect(await screen.findByText(/Invite sent to pat@example.com/)).toBeInTheDocument();
-    expect(mem.invites).toEqual([{ email: "pat@example.com", fullName: "Pat Painter", role: "sales" }]);
+    expect(mem.invites).toEqual([{ email: "pat@example.com", fullName: "Pat Painter", role: "sales", hiddenModules: [] }]);
     const table = screen.getByRole("table", { name: "Team members" });
     // The notice shows as soon as the invite is sent; the team list reloads right after.
     const row = (await within(table).findByText("Pat Painter")).closest("tr")!;
     expect(row).toHaveTextContent("Sales");
     expect(row).toHaveTextContent("Invite sent");
+  });
+
+  it("invites an admin with Sales hidden from their menu, then shows it again", async () => {
+    const mem = renderSettings();
+    await userEvent.click(await screen.findByRole("button", { name: "Invite someone" }));
+    const sheet = screen.getByRole("dialog", { name: "Invite someone" });
+    await userEvent.type(within(sheet).getByRole("textbox", { name: "Name" }), "Ray");
+    await userEvent.type(within(sheet).getByRole("textbox", { name: "Email" }), "ray@example.com");
+    await userEvent.selectOptions(within(sheet).getByRole("combobox", { name: "Role" }), "admin");
+    const hide = within(sheet).getByRole("group", { name: /Hide from this person's menu/ });
+    // Dashboard and Settings can't be hidden.
+    expect(within(hide).queryByRole("checkbox", { name: "Settings" })).not.toBeInTheDocument();
+    await userEvent.click(within(hide).getByRole("checkbox", { name: "Sales" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Send invite" }));
+
+    expect(await screen.findByText(/Invite sent to ray@example.com/)).toBeInTheDocument();
+    expect(mem.invites[0]).toMatchObject({ role: "admin", hiddenModules: ["sales"] });
+    const table = screen.getByRole("table", { name: "Team members" });
+    const row = (await within(table).findByText("Ray")).closest("tr")!;
+    expect(row).toHaveTextContent("Hidden from menu: Sales");
+
+    await userEvent.click(within(row).getByRole("button", { name: "Edit Ray" }));
+    const edit = screen.getByRole("dialog", { name: "Edit Ray" });
+    const box = within(edit).getByRole("checkbox", { name: "Sales" });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+    await userEvent.click(within(edit).getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await mem.backend.loadTeam()).find((m) => m.fullName === "Ray")?.hiddenModules).toEqual([]));
   });
 
   it("rejects a bad invite email without sending", async () => {

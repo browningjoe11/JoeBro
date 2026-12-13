@@ -108,6 +108,7 @@ export function supabaseSettings(sb: SupabaseClient): SettingsBackend {
           active: !!r.active,
           pending: !!r.invited_at && !r.confirmed_at,
           lastSignInAt: (r.last_sign_in_at as string | null) ?? null,
+          hiddenModules: (r.hidden_modules as string[] | null) ?? [],
         }),
       );
     },
@@ -116,6 +117,7 @@ export function supabaseSettings(sb: SupabaseClient): SettingsBackend {
       if (patch.fullName !== undefined) row.full_name = patch.fullName.trim();
       if (patch.role !== undefined) row.role = patch.role;
       if (patch.active !== undefined) row.active = patch.active;
+      if (patch.hiddenModules !== undefined) row.hidden_modules = [...patch.hiddenModules].sort();
       const { error } = await sb.from("profiles").update(row).eq("id", id);
       fail(error);
     },
@@ -131,7 +133,7 @@ export function supabaseSettings(sb: SupabaseClient): SettingsBackend {
       if (error) throw new Error(`Couldn't publish the logo for emails: ${error.message}`);
       return sb.storage.from("branding").getPublicUrl(path).data.publicUrl;
     },
-    async invite(invite) {
+    async invite({ hiddenModules, ...invite }) {
       const { data, error } = await sb.functions.invoke("invite-user", {
         body: { ...invite, redirectTo: window.location.origin },
       });
@@ -151,6 +153,11 @@ export function supabaseSettings(sb: SupabaseClient): SettingsBackend {
         throw new Error(message);
       }
       if (data?.error) throw new Error(data.error);
+      // The invite service makes the profile; hiding modules is a plain profile update by the admin.
+      if (hiddenModules?.length && data?.id) {
+        const { error: hideError } = await sb.from("profiles").update({ hidden_modules: [...hiddenModules].sort() }).eq("id", data.id);
+        if (hideError) throw new Error(`Invite sent, but hiding modules failed: ${hideError.message}. Use Edit to try again.`);
+      }
     },
   };
 }

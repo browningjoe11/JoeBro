@@ -19,7 +19,7 @@ export function memorySettings(seed: { team?: TeamMember[]; company?: Partial<Co
   const nextId = () => `mem-${++n}`;
   let lists: ListItem[] = DEFAULT_LISTS.map(([list, label], i) => ({ id: nextId(), list, label, sort: (i + 1) * 10, active: true }));
   let team: TeamMember[] = seed.team ?? [
-    { id: "preview-admin", email: "owner@example.com", fullName: "Preview admin", role: "admin", active: true, pending: false, lastSignInAt: null },
+    { id: "preview-admin", email: "owner@example.com", fullName: "Preview admin", role: "admin", active: true, pending: false, lastSignInAt: null, hiddenModules: [] },
   ];
   const invites: Invite[] = [];
   const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -88,6 +88,7 @@ export function memorySettings(seed: { team?: TeamMember[]; company?: Partial<Co
         active: true,
         pending: true,
         lastSignInAt: null,
+        hiddenModules: [...(invite.hiddenModules ?? [])].sort(),
       });
     },
   };

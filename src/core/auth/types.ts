@@ -11,6 +11,8 @@ export interface Profile {
   fullName: string;
   role: Role;
   active: boolean;
+  /** Module ids an admin hid from this person's menu (Settings > Team). */
+  hiddenModules?: string[];
 }
 
 /**

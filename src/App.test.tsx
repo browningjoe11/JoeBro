@@ -53,6 +53,7 @@ describe("sign-in", () => {
     { email: "tech@example.com", password: "pw-tech", role: "technician" },
     { email: "rae@example.com", password: "pw-review", role: "reviewer" },
     { email: "new@example.com", password: "pw-new", role: "technician", active: false },
+    { email: "ray@example.com", password: "pw-ray", role: "admin", fullName: "Ray Admin", hiddenModules: ["sales", "settings"] },
   ];
 
   function renderSignedIn(path: string, signedInAs?: string) {
@@ -94,6 +95,14 @@ describe("sign-in", () => {
     const nav = await screen.findByRole("navigation");
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(expected);
     expect(screen.queryByLabelText("Preview as")).not.toBeInTheDocument();
+  });
+
+  it("leaves modules an admin hid out of that person's menu and routes, but never Settings", async () => {
+    renderSignedIn("/sales", "ray@example.com");
+    expect(await screen.findByRole("heading", { name: "Page not available" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation");
+    const links = within(nav).getAllByRole("link").map((a) => a.textContent);
+    expect(links).toEqual(menus["joe@example.com"].filter((l) => l !== "Sales"));
   });
 
   it("blocks a signed-in user from typing in another role's page", async () => {

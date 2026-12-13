@@ -72,7 +72,7 @@ describe("staying signed in with no signal (L2d)", () => {
     expect((await auth.loadProfile("user-rosa"))?.role).toBe("technician");
 
     state.profile = { data: null, error: { message: "TypeError: Failed to fetch" } };
-    expect(await auth.loadProfile("user-rosa")).toEqual({ id: "user-rosa", email: "rosa@example.com", fullName: "Rosa Tech", role: "technician", active: true });
+    expect(await auth.loadProfile("user-rosa")).toEqual({ id: "user-rosa", email: "rosa@example.com", fullName: "Rosa Tech", role: "technician", active: true, hiddenModules: [] });
     await expect(auth.loadProfile("someone-else")).rejects.toThrow("Failed to fetch");
 
     // Signing out forgets it.

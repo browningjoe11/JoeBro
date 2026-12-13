@@ -7,6 +7,7 @@ export interface FakeUser {
   role: Role;
   active?: boolean;
   fullName?: string;
+  hiddenModules?: string[];
 }
 
 /** In-memory sign-in service for tests. */
@@ -42,7 +43,7 @@ export function fakeAuth(users: FakeUser[], signedInAs?: string) {
     },
     async loadProfile(userId): Promise<Profile | null> {
       const u = find(userId);
-      return u ? { id: userId, email: u.email, fullName: u.fullName ?? "", role: u.role, active: u.active ?? true } : null;
+      return u ? { id: userId, email: u.email, fullName: u.fullName ?? "", role: u.role, active: u.active ?? true, hiddenModules: u.hiddenModules ?? [] } : null;
     },
   };
   return { client, linksSent };
