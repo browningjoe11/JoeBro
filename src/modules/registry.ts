@@ -34,7 +34,10 @@ export const MODULES: readonly ModuleDefinition[] = [
   styleguideModule,
 ];
 
-/** Modules a role may open, in menu order. `disabled` holds ids an admin turned off (chunk F5). */
+/**
+ * Modules a role may open, in menu order. `disabled` holds ids an admin turned off (chunk F5)
+ * for everyone, or hid from this one person (Settings > Team). Dashboard and Settings always stay.
+ */
 export function modulesFor(role: Role, modules: readonly ModuleDefinition[] = MODULES, disabled: ReadonlySet<string> = new Set()) {
   return modules
     .filter((m) => m.roles.includes(role) && !disabled.has(m.id))

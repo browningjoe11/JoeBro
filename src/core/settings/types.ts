@@ -66,12 +66,15 @@ export interface TeamMember {
   /** Invited but hasn't clicked the email link yet. */
   pending: boolean;
   lastSignInAt: string | null;
+  /** Module ids hidden from this person's menu. A menu choice only: their role still decides what they may do. */
+  hiddenModules: string[];
 }
 
 export interface Invite {
   email: string;
   fullName: string;
   role: Role;
+  hiddenModules?: string[];
 }
 
 /** Everything Settings reads and writes. The real one talks to Supabase; tests and preview mode use memory. */
@@ -83,7 +86,7 @@ export interface SettingsBackend {
   updateListItem(id: string, patch: Partial<Pick<ListItem, "label" | "sort" | "active">>): Promise<void>;
   deleteListItem(id: string): Promise<void>;
   loadTeam(): Promise<TeamMember[]>;
-  updateMember(id: string, patch: Partial<Pick<TeamMember, "fullName" | "role" | "active">>): Promise<void>;
+  updateMember(id: string, patch: Partial<Pick<TeamMember, "fullName" | "role" | "active" | "hiddenModules">>): Promise<void>;
   invite(invite: Invite): Promise<void>;
   /** Copies a logo (data: URL) to a public web address emails can show, and returns that address. */
   publishLogo(dataUrl: string): Promise<string>;
@@ -127,3 +130,8 @@ export const DEFAULT_COMPANY: CompanySettings = {
 
 /** Modules that can never be switched off. */
 export const CORE_MODULES = new Set(["dashboard", "settings"]);
+
+/** Modules switched off for everyone plus the ones hidden from one person; Dashboard and Settings always stay. */
+export function modulesOffFor(disabled: readonly string[], hidden: readonly string[] = []): Set<string> {
+  return new Set([...disabled, ...hidden].filter((id) => !CORE_MODULES.has(id)));
+}

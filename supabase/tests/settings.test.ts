@@ -111,4 +111,15 @@ describe("team list", () => {
   it("shows other roles nobody", async () => {
     expect(await as(SALES, (tx) => rows(tx, "select * from admin_team_list()"))).toEqual([]);
   });
+  it("lets only an admin hide modules from someone's menu, and lists them", async () => {
+    const hide = (who: string) =>
+      as(who, async (tx) => {
+        await tx.query("update profiles set hidden_modules = '{sales}' where id = $1", [SALES]);
+        return rows<{ hidden_modules: string[] }>(tx, "select hidden_modules from admin_team_list() where id = $1", [SALES]);
+      });
+    expect(await hide(ADMIN)).toEqual([{ hidden_modules: ["sales"] }]);
+    await expect(hide(SALES)).rejects.toThrow(/Only an admin/);
+    // Their own name is still theirs to change.
+    expect(await as(SALES, (tx) => changed(tx, "update profiles set full_name = 'Sam' where id = $1", [SALES]))).toBe(1);
+  });
 });

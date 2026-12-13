@@ -6,7 +6,7 @@ import { ContactsProvider, memoryContacts, type ContactsBackend } from "./core/c
 import { CurrentUserProvider, type CurrentUser } from "./core/currentUser";
 import type { Role } from "./core/modules";
 import { memoryPriceBook, PriceBookProvider, type PriceBookBackend } from "./core/pricebook";
-import { memorySettings, SettingsProvider, useSettings, type SettingsBackend } from "./core/settings";
+import { memorySettings, modulesOffFor, SettingsProvider, useSettings, type SettingsBackend } from "./core/settings";
 import { memoryTickets, TicketsProvider, type TicketsBackend } from "./core/tickets";
 import { CalendarProvider, memoryCalendar, type CalendarBackend } from "./core/calendar";
 import { CrewsProvider, memoryCrews, type CrewsBackend } from "./core/crews";
@@ -137,7 +137,7 @@ function SignedInApp({ backends }: { backends: Backends }) {
       }}
     >
       <FirstRunSetup userId={profile.id} role={profile.role} name={profile.fullName}>
-        <AppRoutes role={profile.role} account={account} />
+        <AppRoutes role={profile.role} account={account} hidden={profile.hiddenModules} />
       </FirstRunSetup>
     </WithData>
   );
@@ -277,9 +277,24 @@ function WithData({ backends, user, children }: { backends: Backends; user: Curr
 }
 
 /** Routes are generated from the module registry, filtered by role. */
-function AppRoutes({ role, account, preview }: { role: Role; account?: Account; preview?: { role: Role; onRoleChange: (r: Role) => void } }) {
+function AppRoutes({
+  role,
+  account,
+  preview,
+  hidden,
+}: {
+  role: Role;
+  account?: Account;
+  preview?: { role: Role; onRoleChange: (r: Role) => void };
+  /** Modules an admin hid from this person's menu (Settings > Team). */
+  hidden?: readonly string[];
+}) {
   const { company } = useSettings();
-  const modules = useMemo(() => modulesFor(role, MODULES, new Set(company.disabledModules)), [role, company.disabledModules]);
+  const hiddenKey = (hidden ?? []).join();
+  const modules = useMemo(
+    () => modulesFor(role, MODULES, modulesOffFor(company.disabledModules, hiddenKey ? hiddenKey.split(",") : [])),
+    [role, company.disabledModules, hiddenKey],
+  );
 
   useEffect(() => {
     document.title = company.name;

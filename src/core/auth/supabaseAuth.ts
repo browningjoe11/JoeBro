@@ -114,7 +114,7 @@ export function supabaseAuth(sb: SupabaseClient): AuthClient {
       await sb.auth.signOut({ scope: navigator.onLine === false ? "local" : "global" }).catch(() => sb.auth.signOut({ scope: "local" }));
     },
     async loadProfile(userId) {
-      const { data, error } = await sb.from("profiles").select("id, email, full_name, role, active").eq("id", userId).maybeSingle();
+      const { data, error } = await sb.from("profiles").select("id, email, full_name, role, active, hidden_modules").eq("id", userId).maybeSingle();
       if (error) {
         // No signal: use the profile saved the last time it loaded on this phone.
         const saved = recall<Profile>(PROFILE_KEY + userId);
@@ -125,7 +125,7 @@ export function supabaseAuth(sb: SupabaseClient): AuthClient {
         remember(PROFILE_KEY + userId, null);
         return null;
       }
-      const profile = { id: data.id, email: data.email, fullName: data.full_name, role: data.role as Role, active: data.active } satisfies Profile;
+      const profile = { id: data.id, email: data.email, fullName: data.full_name, role: data.role as Role, active: data.active, hiddenModules: data.hidden_modules ?? [] } satisfies Profile;
       remember(PROFILE_KEY + userId, profile);
       return profile;
     },
