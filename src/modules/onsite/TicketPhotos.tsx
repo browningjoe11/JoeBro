@@ -15,6 +15,7 @@ import {
   type PreparedPhoto,
   type TicketPhoto,
 } from "../../core/photos";
+import { Icon } from "../../core/Icon";
 import { Button, Section, Sheet, TextAreaField } from "../../ui";
 import "./photos.css";
 
@@ -56,7 +57,8 @@ export function TicketPhotosSection({ ticketId, prepare }: PhotosProps) {
 /**
  * Before and after photos for one ticket (chunk M3): add from the camera or the
  * photo library, watch each one shrink and upload, and tap a photo to see it
- * big, caption it, switch before/after or remove it.
+ * big, caption it, switch before/after or delete it. Photos the person may
+ * delete also carry a trash button on the thumbnail, with a confirm step.
  */
 export function PhotoBoard({ ticketId, prepare = preparePhoto, onChange }: PhotosProps) {
   const backend = usePhotos();
@@ -65,6 +67,7 @@ export function PhotoBoard({ ticketId, prepare = preparePhoto, onChange }: Photo
   const [loadError, setLoadError] = useState("");
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const nextKey = useRef(1);
   const busy = useRef(false);
   const onChangeRef = useRef(onChange);
@@ -144,6 +147,9 @@ export function PhotoBoard({ ticketId, prepare = preparePhoto, onChange }: Photo
   const canManage = (p: TicketPhoto) => PHOTO_MANAGER_ROLES.includes(role) || p.uploadedBy === userId;
   const groups = photos ? byTag(photos) : null;
   const open = photos?.find((p) => p.id === openId) ?? null;
+  const deleting = photos?.find((p) => p.id === deleteId) ?? null;
+  const removed = (p: TicketPhoto) => setPhotos((list) => (list ?? []).filter((x) => x.id !== p.id));
+  const thumbProps = { canDelete: canManage, onOpen: setOpenId, onDelete: setDeleteId };
 
   return (
     <div className="photos">
@@ -201,11 +207,11 @@ export function PhotoBoard({ ticketId, prepare = preparePhoto, onChange }: Photo
                   <h5 className="photos-day-head">
                     Day {n + 1} · {d.label}
                   </h5>
-                  <ThumbGrid photos={d.photos} label={`daily update photo, day ${n + 1},`} onOpen={setOpenId} />
+                  <ThumbGrid photos={d.photos} label={`daily update photo, day ${n + 1},`} {...thumbProps} />
                 </div>
               ))
             ) : (
-              <ThumbGrid photos={groups[tag]} label={`${tag} photo`} onOpen={setOpenId} />
+              <ThumbGrid photos={groups[tag]} label={`${tag} photo`} {...thumbProps} />
             )}
           </section>
         ))
@@ -220,7 +226,19 @@ export function PhotoBoard({ ticketId, prepare = preparePhoto, onChange }: Photo
           onSaved={(p) => setPhotos((list) => (list ?? []).map((x) => (x.id === p.id ? p : x)))}
           onRemoved={(p) => {
             setOpenId(null);
-            setPhotos((list) => (list ?? []).filter((x) => x.id !== p.id));
+            removed(p);
+          }}
+        />
+      )}
+
+      {deleting && (
+        <DeletePhotoSheet
+          key={deleting.id}
+          photo={deleting}
+          onClose={() => setDeleteId(null)}
+          onDeleted={(p) => {
+            setDeleteId(null);
+            removed(p);
           }}
         />
       )}
@@ -228,18 +246,82 @@ export function PhotoBoard({ ticketId, prepare = preparePhoto, onChange }: Photo
   );
 }
 
-function ThumbGrid({ photos, label, onOpen }: { photos: TicketPhoto[]; label: string; onOpen: (id: string) => void }) {
+function ThumbGrid({
+  photos,
+  label,
+  canDelete,
+  onOpen,
+  onDelete,
+}: {
+  photos: TicketPhoto[];
+  label: string;
+  canDelete: (p: TicketPhoto) => boolean;
+  onOpen: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
   return (
     <ul className="photos-grid">
       {photos.map((p, i) => (
-        <li key={p.id}>
+        <li key={p.id} className="photos-cell">
           <button type="button" className="photos-thumb" onClick={() => onOpen(p.id)} aria-label={`Open ${label} ${i + 1}${p.caption ? `: ${p.caption}` : ""}`}>
             <img src={p.thumbUrl} alt="" loading="lazy" />
             {p.caption && <span className="photos-cap">{p.caption}</span>}
           </button>
+          {canDelete(p) && (
+            <button type="button" className="photos-del" onClick={() => onDelete(p.id)} aria-label={`Delete ${label} ${i + 1}`} title="Delete photo">
+              <Icon name="trash" size={18} />
+            </button>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The trash button's confirm step: shows the photo so the right one goes. */
+function DeletePhotoSheet({ photo, onClose, onDeleted }: { photo: TicketPhoto; onClose: () => void; onDeleted: (p: TicketPhoto) => void }) {
+  const backend = usePhotos();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const remove = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      await backend.remove(photo);
+      onDeleted(photo);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setSaving(false);
+    }
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="Delete this photo?"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Keep it
+          </Button>
+          <Button className="btn--danger" onClick={() => void remove()} disabled={saving}>
+            {saving ? "Deleting…" : "Delete photo"}
+          </Button>
+        </>
+      }
+    >
+      <div className="photos-view">
+        <img className="photos-del-preview" src={photo.thumbUrl} alt={photo.caption || `${TAG_LABELS[photo.tag]} photo`} />
+        <p className="settings-help">
+          This {TAG_LABELS[photo.tag].toLowerCase()} photo{photo.caption ? ` ("${photo.caption}")` : ""} is deleted for good, from the ticket and from storage. It can't be brought back.
+        </p>
+        {error && (
+          <p className="settings-error" role="alert">
+            Couldn't delete it: {error}
+          </p>
+        )}
+      </div>
+    </Sheet>
   );
 }
 
@@ -313,18 +395,18 @@ function PhotoSheet({
         canManage ? (
           confirming ? (
             <>
-              <span className="photos-confirm">Remove this photo for good?</span>
+              <span className="photos-confirm">Delete this photo for good?</span>
               <Button variant="ghost" onClick={() => setConfirming(false)} disabled={saving}>
                 Keep it
               </Button>
               <Button className="btn--danger" onClick={() => void remove()} disabled={saving}>
-                Remove
+                Delete photo
               </Button>
             </>
           ) : (
             <>
               <Button variant="ghost" className="btn--danger-text" onClick={() => setConfirming(true)} disabled={saving}>
-                Remove
+                Delete
               </Button>
               <Button variant="ghost" onClick={onClose}>
                 Close

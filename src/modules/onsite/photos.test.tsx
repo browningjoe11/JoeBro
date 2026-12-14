@@ -52,7 +52,7 @@ describe("daily update photos", () => {
     });
     const daily = await screen.findByRole("region", { name: "Daily update photos" });
     expect(within(daily).getAllByRole("heading", { level: 5 }).map((h) => h.textContent)).toEqual(["Day 1 · Tuesday, December 8, 2026", "Day 2 · Wednesday, December 9, 2026"]);
-    expect(within(daily).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+    expect(within(daily).getAllByRole("button", { name: /^Open/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
       "Open daily update photo, day 1, 1: framing done",
       "Open daily update photo, day 2, 1: decking half",
       "Open daily update photo, day 2, 2: railing up",
@@ -99,7 +99,7 @@ describe("before and after photos", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("opens a photo big, moves it to After with a caption, and removes it", async () => {
+  it("opens a photo big, moves it to After with a caption, and deletes it", async () => {
     const user = userEvent.setup();
     renderBoard({ role: "operations" });
     await screen.findByText("No before photos yet.");
@@ -114,8 +114,8 @@ describe("before and after photos", () => {
     expect(within(group("Before")).getByText("No before photos yet.")).toBeInTheDocument();
 
     await user.click(within(group("After")).getByRole("button", { name: /Open after photo 1/ }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete photo" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(within(group("After")).getByText("No after photos yet.")).toBeInTheDocument();
   });
@@ -140,8 +140,45 @@ describe("before and after photos", () => {
     await user.click(await screen.findByRole("button", { name: "Open before photo 1: Water damage behind the tub" }));
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByText("Water damage behind the tub")).toBeInTheDocument();
-    expect(within(sheet).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(within(sheet).queryByLabelText("Caption")).not.toBeInTheDocument();
+  });
+
+  const seeded = (id: string, uploadedBy: string, caption = ""): TicketPhoto => ({
+    id, ticketId: "t3", tag: "before", caption, url: "data:image/jpeg;base64,AA==", thumbUrl: "data:image/jpeg;base64,AA==",
+    width: 1600, height: 1200, bytes: 200_000, takenAt: null, uploadedBy, createdAt: "2026-11-27T12:00:00.000Z",
+  });
+
+  it("deletes a photo from the trash button on its thumbnail, after a confirm", async () => {
+    const user = userEvent.setup();
+    const photos = renderBoard({ role: "technician", userId: "user-rosa", seed: [seeded("p1", "user-rosa", "Old sink"), seeded("p2", "user-rosa")] });
+    await user.click(await screen.findByRole("button", { name: "Delete before photo 1" }));
+    const sheet = screen.getByRole("dialog", { name: "Delete this photo?" });
+    expect(within(sheet).getByText(/\("Old sink"\) is deleted for good/)).toBeInTheDocument();
+
+    // Keep it changes nothing.
+    await user.click(within(sheet).getByRole("button", { name: "Keep it" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(photos.store.size).toBe(2);
+
+    await user.click(within(group("Before")).getByRole("button", { name: "Delete before photo 1" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete photo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(within(group("Before")).getAllByRole("button", { name: /Open before photo/ })).toHaveLength(1);
+    expect([...photos.store.keys()]).toEqual(["p2"]);
+  });
+
+  it("shows the trash button only on photos the person may delete", async () => {
+    const seed = [seeded("mine", "user-rosa"), seeded("office", "user-office")];
+    renderBoard({ role: "technician", userId: "user-rosa", seed });
+    await screen.findAllByRole("button", { name: /Open before photo/ });
+    expect(within(group("Before")).getAllByRole("button", { name: /^Delete/ })).toHaveLength(1);
+  });
+
+  it("lets an admin delete anyone's photo", async () => {
+    renderBoard({ role: "admin", userId: "user-joe", seed: [seeded("office", "user-office"), seeded("tech", "user-rosa")] });
+    await screen.findAllByRole("button", { name: /Open before photo/ });
+    expect(within(group("Before")).getAllByRole("button", { name: /^Delete/ })).toHaveLength(2);
   });
 
   it("shows the photos on the ticket screen", async () => {
