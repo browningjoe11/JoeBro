@@ -33,6 +33,15 @@
 .photos-none { margin: 0; color: var(--muted); }
 
 .photos-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--sp-2); }
+.photos-cell { position: relative; }
+/* Trash button on a thumbnail, for photos this person may delete. Big enough for a thumb. */
+.photos-del {
+  position: absolute; top: var(--sp-1); right: var(--sp-1); display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--bad); cursor: pointer;
+}
+.photos-del:hover { background: var(--bad-soft); border-color: var(--bad); }
+.photos-del:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }
+.photos-del-preview { display: block; width: 100%; max-width: 280px; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); }
 .photos-thumb { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .photos-thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); }
 .photos-thumb:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }
